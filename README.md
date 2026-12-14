@@ -1,2 +1,121 @@
 # Emberforge
-A fantasy-forged kit for kindling 3D game prototypes.
+
+A fantasy-forged kit for kindling 3D game prototypes. Every idea starts as an ember (a *spark*); the ones that catch get stoked into something bigger.
+
+Emberforge is a small browser-based 3D framework. It runs with no build step and no install, and it publishes as a playable link on GitHub Pages.
+
+## Run it
+
+Browsers block module loading from `file://`, so serve the folder:
+
+```
+python3 -m http.server 8000      # then open http://localhost:8000
+# or
+npx serve
+```
+
+Useful URL options:
+
+| Option | Effect |
+| --- | --- |
+| `?camera=third` | Start in `first`, `third` or `top` |
+| `?seed=42` | Generate a different island |
+| `?stats` | Show fps, triangle count and position |
+| `?autostart` | Skip the click-to-play screen (testing) |
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| W A S D | Move |
+| Mouse | Look (click the game to capture the mouse) |
+| Shift | Sprint (uses stamina) |
+| Space | Jump |
+| E | Interact |
+| V | Cycle camera: first person, third person, top-down |
+| Q / R | Rotate the view (top-down only) |
+| Mouse wheel | Zoom (third person and top-down) |
+| Tab | Open or close the tuning panel |
+| Esc | Release the mouse |
+
+## What is in 0.1
+
+- Procedural island: terrain, beaches, rock, snow, water, scattered pines and boulders, an ember shrine and a watchtower.
+- Player: walk, sprint with stamina, jump, swim, collide with props, stop at steep slopes.
+- Three swappable cameras, first-person by default.
+- Day-night slider, fog and a house low-poly look: flat shading, warm light, soft shadows.
+- Live tuning panel (Tab): every number that shapes game feel is a slider.
+- Interaction system with prompts: the shrine restores stamina, the watchtower is locked (a hook for the first puzzle).
+
+## How the kit is organised
+
+```
+index.html            page shell
+grimoire/             all content as data (edit these, not the code)
+  settings.json       tuning values: player, camera, world
+  palette.json        the house colour palette
+  armoury/            primitive models, one JSON file each, listed in index.json
+src/
+  main.js             wires everything together
+  core/               input, seeded noise
+  forge/forge.js      turns armoury JSON into flat-shaded meshes
+  world/              terrain and world assembly (sky, light, props, landmarks)
+  player/             player controller and the camera rig
+  ui/                 HUD, tuning panel, styles
+vendor/               Three.js and lil-gui, included so there is no CDN dependency
+```
+
+## Tuning workflow
+
+1. Press **Tab** and adjust sliders while you play.
+2. Open the **Debug** folder and choose **Copy settings as JSON**.
+3. Paste the result into `grimoire/settings.json` to keep the tuning.
+
+## Adding a model to the armoury
+
+A model is a list of primitive parts. Create `grimoire/armoury/barrel.json`:
+
+```json
+{
+  "name": "Barrel",
+  "parts": [
+    { "shape": "cylinder", "size": [0.4, 0.45, 0.9, 10], "pos": [0, 0.45, 0], "color": "trunk" },
+    { "shape": "torus", "size": [0.43, 0.03, 4, 12], "pos": [0, 0.3, 0], "rot": [1.5708, 0, 0], "color": "#555" }
+  ]
+}
+```
+
+Then add `"barrel"` to `grimoire/armoury/index.json`. Place it from code with `armoury.build('barrel')`.
+
+| Field | Meaning |
+| --- | --- |
+| `shape` | `box`, `sphere`, `cylinder`, `cone`, `icosahedron` or `torus` |
+| `size` | `box`: `[w, h, d]`. `sphere`: `[radius, widthSegs, heightSegs]`. `cylinder`: `[topRadius, bottomRadius, height, segments]`. `cone`: `[radius, height, segments]`. `icosahedron`: `[radius, detail]`. `torus`: `[radius, tube, radialSegs, tubularSegs]` |
+| `pos`, `rot`, `scale` | Position, rotation in radians, scale, each `[x, y, z]` |
+| `color` | A key from `palette.json` or a hex colour |
+| `emissive` | `true` for parts that glow and ignore lighting |
+
+## Publishing a playable link
+
+1. Push this folder to GitHub.
+2. Open **Settings, Pages**, choose **Deploy from a branch**, pick `main` and the `/ (root)` folder.
+3. After a minute the game is live at `https://<your-name>.github.io/emberforge/`.
+
+## Making a spark (a new prototype)
+
+Mark this repository as a **template repository** (Settings, General), then use **Use this template** to create a repository per idea, for example `spark-driftwood`. Each spark gets its own history and its own playable link.
+
+## Roadmap
+
+- [ ] Inventory with switchable limit styles and crafting recipes
+- [ ] Tool and ability wheel with a hotbar toggle
+- [ ] Abilities and skill tree as data, including world-touching abilities such as grapple, glide and scan
+- [ ] Puzzle building blocks: switches, plates, movable blocks, locks and keys
+- [ ] Quests and objectives
+- [ ] NPC dialogue and simple enemy AI
+- [ ] Save and load
+- [ ] Audio
+
+## Licence
+
+Emberforge code is yours to license as you choose. Included third-party code: [Three.js](https://threejs.org) (MIT, see `vendor/THREE-LICENSE`) and [lil-gui](https://lil-gui.georgealways.com) (MIT).
