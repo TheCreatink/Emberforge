@@ -23,18 +23,21 @@ This repository is a browser-based kit for building small 3D first-person explor
 
 Spec: `docs/MODEL-FORMAT.md`. Never trust a model you have not looked at.
 
-1. Write `grimoire/armoury/<id>.json` and add the id to `grimoire/armoury/index.json`.
-2. `node tools/validate.mjs <id>`. Fix every error and warning.
-3. `node tools/sheet.mjs <id>` renders a six-view contact sheet (front, right, back, left, top, iso) to `tools/out/`. **Open the image and look at it.** Check proportions, floating or sunken parts, wrong colours, flicker from overlapping faces.
-4. Revise and repeat from step 2 until it looks right. Three rounds is normal.
-5. Check scale against the figure: use `?model=<id>&scale=1` in `forge.html`.
+The director asks for a model in words, or with a brief in `grimoire/briefs/` (format in that folder's README). Fill gaps with sensible choices and say which you chose. Then:
 
-Setup for the sheet tool: `npm install && npx playwright install chromium`.
+1. Write `grimoire/armoury/<id>.json` and add the id to `grimoire/armoury/index.json`.
+2. `node tools/loop.mjs <id>` validates the model and renders a six-view contact sheet (front, right, back, left, top, iso) to `tools/out/`. Fix every error and warning first.
+3. **Open the sheet image and look at it.** Check against the brief: proportions and size, floating or sunken parts, wrong colours, the front facing +z, anything that reads badly close up. Name what you see that is wrong, then fix it.
+4. Repeat from step 2 until the sheet and the checks agree. Two or three rounds is normal.
+5. Check scale against the figure when size matters: `node tools/loop.mjs <id> --scale`, or `?model=<id>&scale=1` in `forge.html`.
+6. Report to the director: the sheet, the final size, and any choices or compromises. The director approves; a model the director has not seen is a draft.
+
+`node tools/validate.mjs` (all models) must stay at 0 errors and 0 warnings. Setup: `npm install && npx playwright install chromium`.
 
 Rules that came from mistakes:
 
 - Models sit on `y = 0` and face **+z**.
-- **Avoid coplanar faces.** The validator cannot detect z-fighting. Offset overlapping faces by about 1 cm.
+- **Avoid coplanar faces.** Two faces in the same plane flicker against each other. The validator now warns about overlapping same-facing coplanar faces of different colours (it ignores same-colour overlaps and downward faces on the ground). Fix them by moving one by about 1 cm. Flush ends of parts that meet at a corner are the usual cause.
 - Model whatever the camera will see. First-person players see things close up, so fine detail on doors, windows and props matters.
 - Declare `colliders` for anything the player should not walk through, and `lights` for glowing things.
 - No boolean cuts yet. Build openings from several boxes.

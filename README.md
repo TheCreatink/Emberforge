@@ -46,7 +46,7 @@ Useful URL options:
 - Day-night slider, fog and a house low-poly look: flat shading, warm light, soft shadows.
 - Live tuning panel (Tab): every number that shapes game feel is a slider.
 - Interaction system with prompts: the shrine restores stamina, the watchtower is locked (a hook for the first puzzle).
-- **Forge 2.0 and the Forge Bench** (new): a richer primitive model format, a model viewer and editor, validator, contact-sheet renderer and a library of 13 models. A small abandoned hamlet, built entirely from the armoury, stands on levelled ground a short walk from the start.
+- **Forge 2.0 and the Forge Bench** (new): a richer primitive model format, a model viewer and editor, validator, contact-sheet renderer and a library of 16 models. A small abandoned hamlet, built entirely from the armoury, stands on levelled ground a short walk from the start.
 
 ## The Forge Bench
 
@@ -59,11 +59,12 @@ The format is documented in [`docs/MODEL-FORMAT.md`](docs/MODEL-FORMAT.md). Bool
 ```
 npm install && npx playwright install chromium
 node tools/validate.mjs            # check every model, no browser needed
-node tools/sheet.mjs cottage       # six-view contact sheet in tools/out/
+node tools/loop.mjs cottage        # validate + six-view contact sheet in tools/out/ (one round of the look-and-fix loop)
+node tools/sheet.mjs cottage       # just the contact sheet
 node tools/sheet.mjs --all
 ```
 
-`CLAUDE.md` describes the full model-making protocol for the studio.
+`CLAUDE.md` describes the full model-making protocol for the studio. To ask for a model, describe it in a sentence or write a short brief (`grimoire/briefs/README.md`); the studio builds it, checks it through the loop and shows you the contact sheet to approve.
 
 ## How the kit is organised
 
