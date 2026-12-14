@@ -1,3 +1,3 @@
 {
-  "models": ["pine", "rock", "watchtower", "ember-shrine", "wanderer"]
+  "models": ["pine", "rock", "watchtower", "ember-shrine", "wanderer", "barrel", "crate", "fence", "lantern", "campfire", "well", "cottage", "hamlet"]
 }

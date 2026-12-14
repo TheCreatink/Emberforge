@@ -38,7 +38,7 @@ Useful URL options:
 | Tab | Open or close the tuning panel |
 | Esc | Release the mouse |
 
-## What is in 0.1
+## What is in 0.2
 
 - Procedural island: terrain, beaches, rock, snow, water, scattered pines and boulders, an ember shrine and a watchtower.
 - Player: walk, sprint with stamina, jump, swim, collide with props, stop at steep slopes.
@@ -46,11 +46,33 @@ Useful URL options:
 - Day-night slider, fog and a house low-poly look: flat shading, warm light, soft shadows.
 - Live tuning panel (Tab): every number that shapes game feel is a slider.
 - Interaction system with prompts: the shrine restores stamina, the watchtower is locked (a hook for the first puzzle).
+- **Forge 2.0 and the Forge Bench** (new): a richer primitive model format, a model viewer and editor, validator, contact-sheet renderer and a library of 13 models. A small abandoned hamlet, built entirely from the armoury, stands on levelled ground a short walk from the start.
+
+## The Forge Bench
+
+Open `forge.html` (on the live site: add `forge.html` to the game link). Pick a model, edit its JSON and watch it rebuild. It shows issues, scale figure, bounds, colliders and lights, and exports **GLB** (with colours) and **OBJ** (shape only). Edits are kept as drafts in your browser; use *Copy JSON* or *Download JSON* and save the file into `grimoire/armoury/` to keep them. URL options: `?model=cottage`, `?view=iso`, `?scale=1`, `?turn`.
+
+The format is documented in [`docs/MODEL-FORMAT.md`](docs/MODEL-FORMAT.md). Boolean cuts are not supported yet.
+
+## Tools (optional, for the look-and-fix loop)
+
+```
+npm install && npx playwright install chromium
+node tools/validate.mjs            # check every model, no browser needed
+node tools/sheet.mjs cottage       # six-view contact sheet in tools/out/
+node tools/sheet.mjs --all
+```
+
+`CLAUDE.md` describes the full model-making protocol for the studio.
 
 ## How the kit is organised
 
 ```
-index.html            page shell
+index.html            the game
+forge.html            the Forge Bench (model viewer and editor)
+tools/                validate.mjs and sheet.mjs
+docs/                 MODEL-FORMAT.md
+CLAUDE.md             studio brief for Claude
 grimoire/             all content as data (edit these, not the code)
   settings.json       tuning values: player, camera, world
   palette.json        the house colour palette
@@ -58,9 +80,10 @@ grimoire/             all content as data (edit these, not the code)
 src/
   main.js             wires everything together
   core/               input, seeded noise
-  forge/forge.js      turns armoury JSON into flat-shaded meshes
+  forge/forge.js      turns armoury JSON into flat-shaded meshes, and validates it
   world/              terrain and world assembly (sky, light, props, landmarks)
   player/             player controller and the camera rig
+  bench/              Forge Bench
   ui/                 HUD, tuning panel, styles
 vendor/               Three.js and lil-gui, included so there is no CDN dependency
 ```
@@ -85,12 +108,11 @@ A model is a list of primitive parts. Create `grimoire/armoury/barrel.json`:
 }
 ```
 
-Then add `"barrel"` to `grimoire/armoury/index.json`. Place it from code with `armoury.build('barrel')`.
+Then add `"barrel"` to `grimoire/armoury/index.json`. Place it in the game with `world.placeModel('barrel', x, z)`.
 
 | Field | Meaning |
 | --- | --- |
-| `shape` | `box`, `sphere`, `cylinder`, `cone`, `icosahedron` or `torus` |
-| `size` | `box`: `[w, h, d]`. `sphere`: `[radius, widthSegs, heightSegs]`. `cylinder`: `[topRadius, bottomRadius, height, segments]`. `cone`: `[radius, height, segments]`. `icosahedron`: `[radius, detail]`. `torus`: `[radius, tube, radialSegs, tubularSegs]` |
+| `shape` | `box`, `sphere`, `cylinder`, `cone`, `pyramid`, `icosahedron`, `torus`, `capsule` or `wedge` (sizes and the other fields: `docs/MODEL-FORMAT.md`) |
 | `pos`, `rot`, `scale` | Position, rotation in radians, scale, each `[x, y, z]` |
 | `color` | A key from `palette.json` or a hex colour |
 | `emissive` | `true` for parts that glow and ignore lighting |

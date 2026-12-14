@@ -9,8 +9,11 @@ export class Terrain {
     this.noise = makeNoise2D(world.seed);
     this.half = world.size / 2;
     this.group = new THREE.Group();
-    this.build();
+    this.zones = []; // level ground for buildings; add them before build()
   }
+
+  /** Blend the ground toward height h inside radius r, easing back to natural terrain over `fall` more units. */
+  addFlatZone(x, z, r, fall, h) { this.zones.push({ x, z, r, fall, h }); }
 
   /** Terrain height in world units at (x, z). */
   heightAt(x, z) {
@@ -23,7 +26,12 @@ export class Terrain {
     const peaks = ridge * ridge * smoothstep(0.35, 0.8, rolling);
     const land = rolling * 0.42 + peaks * 0.7;
     const h = (land * mask - 0.1 * (1 - mask)) * heightScale + 1.2 * mask;
-    return h - (1 - mask) * 2.5;
+    let out = h - (1 - mask) * 2.5;
+    for (const zn of this.zones) {
+      const d2 = Math.hypot(x - zn.x, z - zn.z);
+      if (d2 < zn.r + zn.fall) out += (zn.h - out) * (1 - smoothstep(zn.r, zn.r + zn.fall, d2));
+    }
+    return out;
   }
 
   normalAt(x, z, e = 0.6) {

@@ -1,41 +1,244 @@
-// The Forge: turns primitive-model JSON (see grimoire/armoury) into flat-shaded meshes.
+// The Forge: turns primitive-model JSON (see docs/MODEL-FORMAT.md) into flat-shaded meshes,
+// and checks models for mistakes (unknown shapes, bad colours, floating parts).
 import * as THREE from '../../vendor/three.module.js';
 
-const makers = {
-  box: (s) => new THREE.BoxGeometry(s[0], s[1], s[2]),
-  sphere: (s) => new THREE.SphereGeometry(s[0], s[1] ?? 8, s[2] ?? 6),
-  cylinder: (s) => new THREE.CylinderGeometry(s[0], s[1], s[2], s[3] ?? 8),
-  cone: (s) => new THREE.ConeGeometry(s[0], s[1], s[2] ?? 8),
-  icosahedron: (s) => new THREE.IcosahedronGeometry(s[0], s[1] ?? 0),
-  torus: (s) => new THREE.TorusGeometry(s[0], s[1], s[2] ?? 6, s[3] ?? 12),
+// ---------------------------------------------------------------- shapes
+
+function makeWedge(w, h, d) {
+  // Triangular prism: triangle in XY (ridge along Z), extruded along Z. Good for roofs and ramps.
+  const hw = w / 2, hh = h / 2, hd = d / 2;
+  const A = [-hw, -hh], B = [hw, -hh], C = [0, hh];
+  const P = (p, z) => new THREE.Vector3(p[0], p[1], z);
+  const tris = [
+    [P(A, hd), P(B, hd), P(C, hd)], // front cap
+    [P(A, -hd), P(B, -hd), P(C, -hd)], // back cap
+    [P(A, hd), P(A, -hd), P(B, hd)], [P(B, hd), P(A, -hd), P(B, -hd)], // bottom
+    [P(A, hd), P(C, hd), P(A, -hd)], [P(C, hd), P(C, -hd), P(A, -hd)], // left slope
+    [P(B, hd), P(B, -hd), P(C, hd)], [P(C, hd), P(B, -hd), P(C, -hd)], // right slope
+  ];
+  const pos = new Float32Array(tris.length * 9);
+  const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), n = new THREE.Vector3(), c = new THREE.Vector3();
+  tris.forEach((t, i) => {
+    // The prism is convex around the origin, so orient every face away from it.
+    e1.subVectors(t[1], t[0]); e2.subVectors(t[2], t[0]); n.crossVectors(e1, e2);
+    c.copy(t[0]).add(t[1]).add(t[2]).multiplyScalar(1 / 3);
+    const ordered = n.dot(c) < 0 ? [t[0], t[2], t[1]] : t;
+    ordered.forEach((v, j) => v.toArray(pos, i * 9 + j * 3));
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  return g;
+}
+
+/** Every shape the forge knows. `min` is how many numbers `size` needs; `size` is documented in docs/MODEL-FORMAT.md. */
+export const SHAPES = {
+  box: { min: 3, make: (s) => new THREE.BoxGeometry(s[0], s[1], s[2]) },
+  sphere: { min: 1, make: (s) => new THREE.SphereGeometry(s[0], s[1] ?? 8, s[2] ?? 6) },
+  cylinder: { min: 3, make: (s) => new THREE.CylinderGeometry(s[0], s[1], s[2], s[3] ?? 8) },
+  cone: { min: 2, make: (s) => new THREE.ConeGeometry(s[0], s[1], s[2] ?? 8) },
+  pyramid: { min: 2, make: (s) => { const g = new THREE.ConeGeometry(s[0] / Math.SQRT2, s[1], 4); g.rotateY(Math.PI / 4); return g; } },
+  icosahedron: { min: 1, make: (s) => new THREE.IcosahedronGeometry(s[0], s[1] ?? 0) },
+  torus: { min: 2, make: (s) => new THREE.TorusGeometry(s[0], s[1], s[2] ?? 6, s[3] ?? 12) },
+  capsule: { min: 2, make: (s) => new THREE.CapsuleGeometry(s[0], s[1], s[2] ?? 3, s[3] ?? 8) },
+  wedge: { min: 3, make: (s) => makeWedge(s[0], s[1], s[2]) },
 };
 
+const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+const isVec = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
+const isNum = (a) => Number.isFinite(a);
+
 export function resolveColor(value, palette) {
-  const hex = palette[value] ?? value;
-  return new THREE.Color(hex);
+  return new THREE.Color(palette[value] ?? value);
 }
 
-// Bake one part into a non-indexed geometry with a per-vertex colour.
-function bakePart(part, palette) {
-  const make = makers[part.shape];
-  if (!make) throw new Error(`Forge: unknown shape "${part.shape}"`);
-  let geo = make(part.size ?? [1, 1, 1]);
+// ---------------------------------------------------------------- baking
+
+function flipWinding(geo) {
+  const p = geo.attributes.position.array;
+  for (let i = 0; i < p.length; i += 9) for (let k = 0; k < 3; k++) { const t = p[i + 3 + k]; p[i + 3 + k] = p[i + 6 + k]; p[i + 6 + k] = t; }
+}
+
+function bakeLeaf(part, matrix, color) {
+  let geo = SHAPES[part.shape].make(part.size);
   if (geo.index) geo = geo.toNonIndexed();
-  const m = new THREE.Matrix4().compose(
-    new THREE.Vector3(...(part.pos ?? [0, 0, 0])),
-    new THREE.Quaternion().setFromEuler(new THREE.Euler(...(part.rot ?? [0, 0, 0]))),
-    new THREE.Vector3(...(part.scale ?? [1, 1, 1])),
-  );
-  geo.applyMatrix4(m);
-  const c = resolveColor(part.color ?? '#cccccc', palette);
+  geo.deleteAttribute('uv');
+  geo.deleteAttribute('normal');
+  geo.applyMatrix4(matrix);
+  if (matrix.determinant() < 0) flipWinding(geo); // a mirrored part would otherwise render inside out
   const n = geo.attributes.position.count;
   const colors = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) c.toArray(colors, i * 3);
+  for (let i = 0; i < n; i++) color.toArray(colors, i * 3);
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geo.deleteAttribute('uv');
-  geo.computeVertexNormals(); // non-indexed => flat normals
+  geo.computeVertexNormals(); // non-indexed, so the normals are flat
+  geo.computeBoundingBox();
   return geo;
 }
+
+function localMatrix(part) {
+  const s = part.scale;
+  return new THREE.Matrix4().compose(
+    new THREE.Vector3(...(part.pos ?? [0, 0, 0])),
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(...(part.rot ?? [0, 0, 0]))),
+    Array.isArray(s) ? new THREE.Vector3(...s) : new THREE.Vector3(s ?? 1, s ?? 1, s ?? 1),
+  );
+}
+
+/** Mirror spec like "x" or "xz" into the sign flips to apply (always includes the original). */
+function mirrorVariants(spec) {
+  let out = [[1, 1, 1]];
+  for (const ch of new Set(String(spec ?? ''))) {
+    const axis = 'xyz'.indexOf(ch);
+    if (axis < 0) continue;
+    out = out.flatMap((s) => { const f = [...s]; f[axis] = -1; return [s, f]; });
+  }
+  return out;
+}
+
+/**
+ * Walk a model definition and bake every primitive into world-space geometry.
+ * Returns { leaves, issues, stats }. Never throws on bad data: problems go in `issues`
+ * so the bench can still show whatever did build.
+ */
+export function flattenModel(def, palette, resolve = () => undefined) {
+  const leaves = [], issues = [], colliders = [], lights = [];
+  const note = (level, path, msg) => issues.push({ level, path, msg });
+  if (!def || !Array.isArray(def.parts)) {
+    note('error', 'model', 'The model needs a "parts" list.');
+    return { leaves, issues, stats: measure(leaves, def, issues), colliders, lights };
+  }
+
+  // Collision circles and lights travel with the model, so a scene built from other models gets theirs too.
+  const addExtras = (d, M) => {
+    const k = M.getMaxScaleOnAxis();
+    for (const c of d.colliders ?? []) {
+      if (!isVec(c?.pos, 2) || !isNum(c.radius)) { note('warn', 'colliders', 'Each collider needs "pos": [x, z] and "radius".'); continue; }
+      const p = new THREE.Vector3(c.pos[0], 0, c.pos[1]).applyMatrix4(M);
+      colliders.push({ x: p.x, z: p.z, r: c.radius * k });
+    }
+    for (const l of d.lights ?? []) {
+      if (!isVec(l?.pos, 3)) { note('warn', 'lights', 'Each light needs "pos": [x, y, z].'); continue; }
+      const p = new THREE.Vector3(...l.pos).applyMatrix4(M);
+      lights.push({ pos: p.toArray(), color: l.color ?? 'ember', intensity: l.intensity ?? 6, distance: (l.distance ?? 12) * k, flicker: l.flicker ?? 0.15 });
+    }
+  };
+  addExtras(def, new THREE.Matrix4());
+
+  const walk = (parts, parentM, path, depth, inherit, stack) => {
+    parts.forEach((part, idx) => {
+      const id = `${path}${part.id ?? (part.shape ?? (part.use ? 'use:' + part.use : 'group')) + '-' + idx}`;
+      if (!part || typeof part !== 'object') return note('error', id, 'Each part must be an object.');
+      const kinds = ['shape', 'use', 'children'].filter((k) => part[k] !== undefined);
+      if (kinds.length !== 1) return note('error', id, `A part needs exactly one of "shape", "use" or "children" (found ${kinds.length ? kinds.join(' and ') : 'none'}).`);
+      for (const [k, n] of [['pos', 3], ['rot', 3]]) if (part[k] !== undefined && !isVec(part[k], n)) return note('error', id, `"${k}" must be [x, y, z] numbers.`);
+      if (part.scale !== undefined && !isNum(part.scale) && !isVec(part.scale, 3)) return note('error', id, '"scale" must be a number or [x, y, z].');
+
+      const color = part.color ?? inherit.color;
+      const emissive = part.emissive ?? inherit.emissive;
+      if (part.shape !== undefined) {
+        const shape = SHAPES[part.shape];
+        if (!shape) return note('error', id, `Unknown shape "${part.shape}". Use one of: ${Object.keys(SHAPES).join(', ')}.`);
+        if (!Array.isArray(part.size) || part.size.length < shape.min || !part.size.every(isNum)) return note('error', id, `"${part.shape}" needs "size" with at least ${shape.min} numbers.`);
+        if (part.shape === 'box' && part.size.some((v) => v <= 0)) note('warn', id, 'A box dimension is zero or negative.');
+        if (color === undefined) note('warn', id, 'No colour set; using light grey.');
+      }
+      if (color !== undefined && !(color in palette) && !HEX.test(color)) return note('error', id, `Colour "${color}" is neither a palette name nor a #hex value.`);
+
+      let repeat = { count: 1, offset: [0, 0, 0], rotate: [0, 0, 0] };
+      if (part.repeat !== undefined) {
+        const r = part.repeat;
+        if (!r || !Number.isInteger(r.count) || r.count < 1 || r.count > 200) return note('error', id, '"repeat.count" must be a whole number from 1 to 200.');
+        for (const k of ['offset', 'rotate']) if (r[k] !== undefined && !isVec(r[k], 3)) return note('error', id, `"repeat.${k}" must be [x, y, z] numbers.`);
+        repeat = { count: r.count, offset: r.offset ?? [0, 0, 0], rotate: r.rotate ?? [0, 0, 0] };
+      }
+      if (part.mirror !== undefined && !/^[xyz]{1,3}$/.test(part.mirror)) return note('error', id, '"mirror" must be letters x, y and/or z, for example "x" or "xz".');
+
+      const local = localMatrix(part);
+      for (let i = 0; i < repeat.count; i++) {
+        const step = new THREE.Matrix4().compose(
+          new THREE.Vector3(...repeat.offset).multiplyScalar(i),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(repeat.rotate[0] * i, repeat.rotate[1] * i, repeat.rotate[2] * i)),
+          new THREE.Vector3(1, 1, 1),
+        );
+        const base = step.clone().multiply(local);
+        const at = new THREE.Vector3().setFromMatrixPosition(base).toArray();
+        for (const signs of mirrorVariants(part.mirror)) {
+          // A part sitting on a mirror plane would just be duplicated in place.
+          if (signs.some((s, a) => s < 0 && Math.abs(at[a]) < 1e-6)) continue;
+          const V = new THREE.Matrix4().makeScale(...signs).multiply(base);
+          const world = parentM.clone().multiply(V);
+          const suffix = (repeat.count > 1 ? `#${i + 1}` : '') + (signs.some((s) => s < 0) ? `(${signs.map((s, a) => (s < 0 ? 'xyz'[a] : '')).join('')})` : '');
+          if (part.shape !== undefined) {
+            const geo = bakeLeaf(part, world, resolveColor(color ?? '#cccccc', palette));
+            leaves.push({ id: id + suffix, geo, box: geo.boundingBox.clone(), emissive: !!emissive });
+          } else if (part.children !== undefined) {
+            if (!Array.isArray(part.children)) return note('error', id, '"children" must be a list of parts.');
+            if (depth > 8) return note('error', id, 'Groups are nested too deeply.');
+            walk(part.children, world, id + suffix + '/', depth + 1, { color, emissive }, stack);
+          } else {
+            const sub = resolve(part.use);
+            if (!sub) return note('error', id, `No model called "${part.use}" in the armoury.`);
+            if (stack.includes(part.use) || depth > 8) return note('error', id, `"${part.use}" ends up including itself.`);
+            addExtras(sub, world);
+            walk(sub.parts ?? [], world, id + suffix + '/', depth + 1, { color, emissive }, [...stack, part.use]);
+          }
+        }
+      }
+    });
+  };
+
+  walk(def.parts, new THREE.Matrix4(), '', 0, {}, [def.name ?? '']);
+  return { leaves, issues, stats: measure(leaves, def, issues), colliders, lights };
+}
+
+/** Bounds, triangle count and a connectedness check, with advice added to `issues`. */
+function measure(leaves, def, issues) {
+  const box = new THREE.Box3();
+  let triangles = 0;
+  for (const l of leaves) { box.union(l.box); triangles += l.geo.attributes.position.count / 3; }
+  const size = leaves.length ? box.getSize(new THREE.Vector3()) : new THREE.Vector3();
+  const stats = {
+    parts: leaves.length,
+    triangles,
+    min: leaves.length ? box.min.toArray() : [0, 0, 0],
+    max: leaves.length ? box.max.toArray() : [0, 0, 0],
+    size: size.toArray(),
+    groups: leaves.length ? 1 : 0,
+  };
+  if (!leaves.length) return stats;
+
+  // Connectedness: parts whose boxes touch (within 2 cm) belong together.
+  const tol = 0.02, parent = leaves.map((_, i) => i);
+  const find = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
+  const boxes = leaves.map((l) => l.box.clone().expandByScalar(tol));
+  for (let i = 0; i < leaves.length; i++) for (let j = i + 1; j < leaves.length; j++) if (boxes[i].intersectsBox(boxes[j])) parent[find(i)] = find(j);
+  const comps = new Map();
+  leaves.forEach((l, i) => { const r = find(i); if (!comps.has(r)) comps.set(r, []); comps.get(r).push(l.id); });
+  stats.groups = comps.size;
+  const isScene = (def?.tags ?? []).includes('scene');
+  if (comps.size > 1 && !isScene) {
+    const sorted = [...comps.values()].sort((a, b) => b.length - a.length);
+    const show = sorted.slice(0, 4).map((g) => '[' + g.slice(0, 3).join(', ') + (g.length > 3 ? `, +${g.length - 3} more` : '') + ']');
+    issues.push({ level: 'warn', path: 'model', msg: `${comps.size} separate pieces that do not touch: ${show.join(' and ')}${comps.size > 4 ? ' and more' : ''}. One of them is probably floating or misplaced.` });
+  }
+  if (!isScene) {
+    if (stats.min[1] > 0.05) issues.push({ level: 'warn', path: 'model', msg: `The lowest point is ${stats.min[1].toFixed(2)} m above the ground. Models should sit on y = 0.` });
+    if (stats.min[1] < -0.35) issues.push({ level: 'warn', path: 'model', msg: `The model sinks ${(-stats.min[1]).toFixed(2)} m below the ground (y = 0).` });
+  }
+  if (triangles > 3000 && !isScene) issues.push({ level: 'info', path: 'model', msg: `${triangles} triangles is heavy for a prop; consider fewer segments.` });
+  return stats;
+}
+
+export function validateModel(def, palette, resolve) {
+  const { issues, stats } = flattenModel(def, palette, resolve);
+  return {
+    errors: issues.filter((i) => i.level === 'error'),
+    warnings: issues.filter((i) => i.level === 'warn'),
+    infos: issues.filter((i) => i.level === 'info'),
+    stats,
+  };
+}
+
+// ---------------------------------------------------------------- meshes
 
 function merge(geos) {
   if (!geos.length) return null;
@@ -46,7 +249,6 @@ function merge(geos) {
   for (const g of geos) {
     for (const k of Object.keys(out)) out[k].set(g.attributes[k].array, o * 3);
     o += g.attributes.position.count;
-    g.dispose();
   }
   const merged = new THREE.BufferGeometry();
   for (const k of Object.keys(out)) merged.setAttribute(k, new THREE.BufferAttribute(out[k], 3));
@@ -58,30 +260,32 @@ function merge(geos) {
 const solidMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
 const glowMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
 
-/** Build a Group from a model definition. Solid parts and glowing parts become two merged meshes. */
-export function buildModel(def, palette) {
-  const solid = [], glow = [];
-  for (const part of def.parts) (part.emissive ? glow : solid).push(bakePart(part, palette));
+/** Build a Group from a model definition. Solid and glowing parts become two merged meshes. */
+export function buildModel(def, palette, resolve) {
+  const { leaves, issues, stats, colliders, lights } = flattenModel(def, palette, resolve);
   const group = new THREE.Group();
-  group.name = def.name ?? 'model';
-  const solidGeo = merge(solid);
+  group.name = def?.name ?? 'model';
+  const solidGeo = merge(leaves.filter((l) => !l.emissive).map((l) => l.geo));
   if (solidGeo) {
     const mesh = new THREE.Mesh(solidGeo, solidMaterial);
+    mesh.name = group.name;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     group.add(mesh);
   }
-  const glowGeo = merge(glow);
-  if (glowGeo) group.add(new THREE.Mesh(glowGeo, glowMaterial));
-  group.userData.def = def;
+  const glowGeo = merge(leaves.filter((l) => l.emissive).map((l) => l.geo));
+  if (glowGeo) { const glow = new THREE.Mesh(glowGeo, glowMaterial); glow.name = group.name + ' glow'; group.add(glow); }
+  for (const l of leaves) l.geo.dispose();
+  group.userData = { def, issues, stats, colliders, lights };
   return group;
 }
 
-/** The Armoury: loads every model listed in grimoire/armoury/index.json. */
+/** The Armoury: every model listed in grimoire/armoury/index.json, plus any drafts registered at runtime. */
 export class Armoury {
   constructor(palette) {
     this.palette = palette;
     this.defs = new Map();
+    this.resolve = (id) => this.defs.get(id);
   }
   async load(base = './grimoire/armoury/') {
     const index = await (await fetch(base + 'index.json')).json();
@@ -90,15 +294,17 @@ export class Armoury {
     }));
     return this;
   }
+  register(id, def) { this.defs.set(id, def); }
   has(id) { return this.defs.has(id); }
+  get(id) { return this.defs.get(id); }
   ids() { return [...this.defs.keys()]; }
   /** A fresh Group for one placed copy. */
   build(id) {
     const def = this.defs.get(id);
     if (!def) throw new Error(`Armoury: no model "${id}"`);
-    return buildModel(def, this.palette);
+    return buildModel(def, this.palette, this.resolve);
   }
-  /** One InstancedMesh pair for many copies of a model (used for trees and rocks). */
+  /** One InstancedMesh per sub-mesh for many copies of a model (used for trees and rocks). */
   buildInstanced(id, matrices) {
     const proto = this.build(id);
     const out = new THREE.Group();

@@ -1,0 +1,15 @@
+{
+  "name": "emberforge",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "A fantasy-forged kit for kindling 3D game prototypes.",
+  "scripts": {
+    "serve": "python3 -m http.server 8000",
+    "validate": "node tools/validate.mjs",
+    "sheet": "node tools/sheet.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.50.0"
+  }
+}
