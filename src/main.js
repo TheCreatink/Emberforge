@@ -11,6 +11,7 @@ import { Game } from './game/game.js';
 import { GameUi } from './ui/gameui.js';
 import { ScanLayer } from './ui/scan.js';
 import { PauseMenu } from './ui/pause.js';
+import { Bard } from './bard/bard.js';
 import { defaultPrefs, loadPrefs, savePrefs, applyPrefs } from './core/prefs.js';
 
 const params = new URLSearchParams(location.search);
@@ -26,8 +27,8 @@ async function loadJSON(path) {
 const clean = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith('_')));
 
 async function boot() {
-  const [settings, palette, items, recipes, abilities] = await Promise.all(
-    ['settings', 'palette', 'items', 'recipes', 'abilities'].map((n) => loadJSON(`./grimoire/${n}.json`)));
+  const [settings, palette, items, recipes, abilities, songbook] = await Promise.all(
+    ['settings', 'palette', 'items', 'recipes', 'abilities', 'songbook'].map((n) => loadJSON(`./grimoire/${n}.json`)));
   const itemDefs = clean(items), recipeDefs = clean(recipes), abilityDefs = clean(abilities);
   if (params.get('camera')) settings.camera.mode = params.get('camera');
   if (params.get('seed')) settings.world.seed = Number(params.get('seed'));
@@ -49,6 +50,11 @@ async function boot() {
 
   const camera = new THREE.PerspectiveCamera(settings.camera.fov, 1, 0.1, 700);
   const input = new Input(canvas);
+  // The Bard makes all the sound. Browsers only allow audio after a click or key press, so it wakes on the first one.
+  const bard = new Bard(songbook);
+  const wake = () => bard.unlock();
+  for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, wake, { capture: true });
+  document.addEventListener('visibilitychange', () => (document.hidden ? bard.suspend() : bard.resume()));
   const hud = new Hud(document.getElementById('hud'));
   const world = new World({ settings, palette, armoury, items: itemDefs });
   const player = new Player(settings);
@@ -61,9 +67,11 @@ async function boot() {
   // Inventory, abilities and the wheel. Progress saves to this browser (add ?fresh to ignore it).
   const game = new Game({ items: itemDefs, recipes: recipeDefs, abilities: abilityDefs, settings, storage });
   if (!params.has('fresh')) game.load();
-  const ui = new GameUi(document.getElementById('hud'), game, palette, { onChange: (m) => m && hud.toast(m) });
+  const ui = new GameUi(document.getElementById('hud'), game, palette, { onChange: (m, kind) => { if (m) hud.toast(m); if (kind) bard.event(kind); } });
   const scanLayer = new ScanLayer(document.getElementById('hud'));
   const ctx = { player, world, hud };
+  const syncEmitters = () => { bard.clearEmitters(); for (const poi of world.pois) bard.addEmitter(poi.id, poi.pos); };
+  syncEmitters();
   function restoreWorld() {
     for (const o of game.placed) if (o.seed === settings.world.seed) world.placeModel(o.model, o.x, o.z, o.rotY, o.y);
     world.syncPickups(game.flags);
@@ -78,7 +86,7 @@ async function boot() {
   let started = autostart, paused = false; // started: the mouse has been captured once, so releasing it means pause
   const panel = buildDebugPanel({
     settings,
-    onRegenerate: () => { world.generate(); restoreWorld(); player.respawn(world); hud.toast('A new island rises'); },
+    onRegenerate: () => { world.generate(); restoreWorld(); syncEmitters(); player.respawn(world); hud.toast('A new island rises'); },
     onResetSave: () => { noSave = true; game.reset(); location.reload(); },
     onTimeOfDay: () => world.updateTimeOfDay(),
     onFog: (v) => { world.scene.fog.density = v; },
@@ -107,6 +115,7 @@ async function boot() {
     if (open === paused) return;
     paused = open;
     input.enabled = !open;
+    bard.setPaused(open); bard.event(open ? 'uiOpen' : 'uiClose');
     if (open) { hud.showOverlay(false); pause.show(); save(); return; }
     pause.hide();
     input.enabled = true;
@@ -122,7 +131,7 @@ async function boot() {
     if (open === invOpen || (open && panelOpen)) return;
     invOpen = open;
     if (open && game.wheelOpen) ui.closeWheel();
-    ui.setPanel(open);
+    ui.setPanel(open); bard.event(open ? 'uiOpen' : 'uiClose');
     input.enabled = !open;
     if (open) { input.unlock(); hud.showOverlay(false); } else { if (!autostart) input.lock(); save(); }
   }
@@ -161,7 +170,7 @@ async function boot() {
     return best;
   }
   const interactions = {
-    'ember-shrine': () => { player.stamina = settings.player.maxStamina; hud.toast('The shrine glows. Stamina restored.'); },
+    'ember-shrine': () => { player.stamina = settings.player.maxStamina; hud.toast('The shrine glows. Stamina restored.'); bard.event('shrine'); },
     'stones': () => hud.toast('Seven stones lean in around a low altar. One rune on each glows a faint orange.'),
     'ruin': () => hud.toast('Panels hum on the roof and the lamps are lit. Someone still tends this place.'),
     'hamlet': () => hud.toast('Smoke curls from a campfire, but nobody is home. A door on the far cottage is open.'),
@@ -173,23 +182,31 @@ async function boot() {
       else {
         inv.remove('tower-key'); inv.add('spring-boots'); game.flags.towerOpen = true;
         hud.toast('The key turns. Inside, on a hook: spring boots. Wear them from your pack (I).', 5200);
-        save();
+        bard.event('unlock'); save();
       }
     },
   };
 
-  function useActive() { const r = game.useActive(ctx); if (r.msg) hud.toast(r.msg, 1800); return r; }
+  function useActive() {
+    const aid = game.abilityOf(game.loadout[game.active]);
+    const r = game.useActive(ctx);
+    if (r.msg) hud.toast(r.msg, 1800);
+    if (r.ok) bard.ability(aid); else if (r.msg) bard.event('deny');
+    return r;
+  }
   let fullToast = 0;
   function collectNearby() {
     for (const p of world.pickups) {
       if (game.flags[p.flag]) continue;
       if (Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z) > 1.5 || Math.abs(p.pos.y - (player.pos.y + 1)) > 1.8) continue;
       const r = game.collect(p.flag, p.item, p.n);
-      if (r.ok) { p.mesh.visible = false; hud.toast(`+${r.got} ${itemDefs[p.item].name}`, 1500); }
+      if (r.ok) { p.mesh.visible = false; hud.toast(`+${r.got} ${itemDefs[p.item].name}`, 1500); bard.event('pickup'); }
       else if (r.msg && time > fullToast) { fullToast = time + 3; hud.toast(r.msg, 1500); }
     }
   }
 
+  const fwd = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  let lastActive = game.active;
   let last = performance.now(), time = 0, frames = 0, fpsClock = 0, fps = 0;
   function frame(now) {
     const real = Math.min((now - last) / 1000, 0.1), dt = paused ? 0 : real;
@@ -224,6 +241,14 @@ async function boot() {
     world.followSun(player.pos);
     rig.update(dt, player, input, world, avatar);
     scanLayer.update(game, world, camera, player);
+    if (game.active !== lastActive) { lastActive = game.active; bard.event('uiTick'); }
+    camera.getWorldDirection(fwd);
+    bard.update({
+      dt: real, listener: { pos: camera.position, forward: fwd, up: UP },
+      player: { pos: player.pos, onGround: player.onGround, vy: player.vel.y, sprinting: player.sprinting, inWater: player.inWater, speed: player.speed },
+      surface: world.surfaceAt(player.pos.x, player.pos.z, player.pos.y, player.inWater),
+      waterLevel: settings.world.waterLevel, heightScale: settings.world.heightScale, daylight: world.daylight(), master: settings.audio.master,
+    });
     hud.setStamina(player.stamina / settings.player.maxStamina);
 
     renderer.render(world.scene, camera);
@@ -239,7 +264,7 @@ async function boot() {
   requestAnimationFrame(frame);
 
   // Handy for tinkering in the browser console, and used by tests.
-  window.emberforge = { settings, palette, armoury, world, player, rig, camera, renderer, input, hud, game, ui, useActive };
+  window.emberforge = { bard, settings, palette, armoury, world, player, rig, camera, renderer, input, hud, game, ui, useActive };
   document.getElementById('loading')?.remove();
 }
 

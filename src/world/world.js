@@ -185,6 +185,25 @@ export class World {
     return g;
   }
 
+  /** What the player is standing on, for sound: 'swim', 'shallows', 'wood', 'rock', or the ground kind. */
+  surfaceAt(x, z, y, inWater = false) {
+    if (inWater) return 'swim';
+    const h = this.terrain.heightAt(x, z), g = this.groundAt(x, z, y);
+    if (g > h + 0.08) {
+      for (const c of this.nearbyColliders(x, z)) if (c.top !== undefined && Math.abs(c.top - g) < 0.02 && Math.hypot(x - c.x, z - c.z) < c.r) return 'rock';
+      return 'wood';
+    }
+    if (h < this.settings.world.waterLevel - 0.05) return 'shallows';
+    return this.terrain.kindAt(x, z);
+  }
+
+  /** 0 at night, 1 in full day, from the time-of-day setting (same curve as the sun). */
+  daylight() {
+    const ang = Math.PI * (0.06 + this.settings.world.timeOfDay * 0.88);
+    const k = Math.min(1, Math.max(0, Math.sin(ang) / 0.35));
+    return k * k * (3 - 2 * k);
+  }
+
   /** Place any armoury model. Its colliders and lights (declared in its JSON) come along. */
   placeModel(id, x, z, rotY = 0, y = this.terrain.heightAt(x, z)) {
     const obj = this.armoury.build(id);

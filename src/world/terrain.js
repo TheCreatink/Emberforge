@@ -1,4 +1,5 @@
 // Procedural island terrain. Height is an analytic function, so collision never depends on mesh detail.
+import { groundKind } from './ground.js';
 import * as THREE from '../../vendor/three.module.js';
 import { makeNoise2D, fbm, mulberry32, smoothstep, clamp } from '../core/noise.js';
 import { assignUV } from '../forge/smith.js';
@@ -47,13 +48,11 @@ export class Terrain {
   faceColor(cx, cz, h, up, rand) {
     const P = this.palette, wl = this.world.waterLevel, hs = this.world.heightScale;
     const c = new THREE.Color();
-    const slope = 1 - up;
-    let kind = 'grass';
-    if (h < wl + 0.9) { c.set(P.sand); kind = 'sand'; }
-    else if (slope > 0.3 || h > hs * 0.66) {
-      c.set(P.rock); kind = 'rock';
-      if (h > hs * 0.82 && slope < 0.5) { c.set(P.snow); kind = 'snow'; }
-    } else {
+    const kind = groundKind(h, up, wl, hs);
+    if (kind === 'sand') c.set(P.sand);
+    else if (kind === 'rock') c.set(P.rock);
+    else if (kind === 'snow') c.set(P.snow);
+    else {
       c.set(P.grassLow).lerp(new THREE.Color(P.grassHigh), clamp((h - wl) / (hs * 0.55), 0, 1));
     }
     if (h < wl - 0.2) c.lerp(new THREE.Color(P.water), 0.5).multiplyScalar(0.7);
@@ -117,6 +116,9 @@ export class Terrain {
   }
 
   /** Scatter spawn points that satisfy a filter, using a jittered grid. */
+  /** Ground kind at a point, from the same rule the mesh colours use. */
+  kindAt(x, z) { return groundKind(this.heightAt(x, z), this.normalAt(x, z).y, this.world.waterLevel, this.world.heightScale); }
+
   scatter(count, rand, accept, margin = 4) {
     const out = [];
     let tries = 0;

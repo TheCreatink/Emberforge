@@ -110,8 +110,8 @@ export class GameUi {
     if (act === 'pick-item') this.selected = { kind: 'item', id };
     else if (act === 'pick-ability') this.selected = { kind: 'ability', id };
     else if (act === 'assign' && this.selected) g.assign(Number(b.dataset.i), this.selected);
-    else if (act === 'craft') { const r = g.inventory.craft(id); this.onChange(r.ok ? `Crafted ${g.recipes[id].name}.` : r.reason); }
-    else if (act === 'equip') { g.inventory.equip(id); this.onChange(`Wearing ${g.items[id].name}.`); }
+    else if (act === 'craft') { const r = g.inventory.craft(id); this.onChange(r.ok ? `Crafted ${g.recipes[id].name}.` : r.reason, r.ok ? 'craft' : 'deny'); }
+    else if (act === 'equip') { g.inventory.equip(id); this.onChange(`Wearing ${g.items[id].name}.`, 'equip'); }
     else if (act === 'unequip') g.inventory.unequip(id);
     if (act === 'style' || act === 'wheelmode') return;
     this.renderPanel(); this.refresh(true);
