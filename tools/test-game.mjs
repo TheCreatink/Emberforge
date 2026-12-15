@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
+import { defaultPrefs, sanitizePrefs, loadPrefs, savePrefs, applyPrefs, PREFS_KEY } from '../src/core/prefs.js';
 
 const j = (f) => JSON.parse(readFileSync(new URL(`../grimoire/${f}.json`, import.meta.url)));
 const data = (f) => Object.fromEntries(Object.entries(j(f)).filter(([k]) => !k.startsWith('_')));
@@ -96,5 +97,40 @@ t('save and load round-trip', () => {
   const b = mk({}, a.storage.mem); assert.equal(b.load(), true);
   assert.deepEqual(b.toJSON(), a.toJSON()); assert.equal(b.hasAbility('launch'), true);
   assert.equal(mk().load(), false);
+});
+
+// ---- player preferences (pause menu) ----
+const prefSettings = () => JSON.parse(JSON.stringify(j('settings')));
+const memStore = (mem = new Map()) => ({ mem, getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: (k) => mem.delete(k) });
+t('prefs: defaults come from settings.json', () => {
+  const d = defaultPrefs(prefSettings());
+  assert.equal(d.fov, j('settings').camera.fov);
+  assert.equal(d.sensitivity, j('settings').player.mouseSensitivity);
+  assert.equal(d.invertY, false);
+});
+t('prefs: bad and out-of-range values are fixed, unknown keys dropped', () => {
+  const d = defaultPrefs(prefSettings());
+  const p = sanitizePrefs({ fov: 500, sensitivity: -4, headBob: 'lots', master: NaN, invertY: 'yes', showFps: true, evil: 1 }, d);
+  assert.equal(p.fov, 110); assert.equal(p.sensitivity, 0.2);
+  assert.equal(p.headBob, d.headBob); assert.equal(p.master, d.master); assert.equal(p.invertY, false); assert.equal(p.showFps, true);
+  assert.equal('evil' in p, false);
+  assert.deepEqual(sanitizePrefs('junk', d), d);
+});
+t('prefs: save, load and apply round-trip; separate from the game save', () => {
+  const st = memStore(), s = prefSettings(), d = defaultPrefs(s);
+  const p = { ...d, fov: 90, invertY: true, master: 0.3 };
+  assert.ok(savePrefs(st, p));
+  const q = loadPrefs(st, d);
+  assert.deepEqual(q, p);
+  applyPrefs(q, s);
+  assert.equal(s.camera.fov, 90); assert.equal(s.player.invertY, true); assert.equal(s.audio.master, 0.3);
+  st.setItem(PREFS_KEY, '{not json'); assert.deepEqual(loadPrefs(st, d), d);
+  const g = mk({}, st.mem); g.reset();
+});
+t('prefs: resetting the saved game leaves the prefs alone', () => {
+  const st = memStore(), d = defaultPrefs(prefSettings());
+  savePrefs(st, { ...d, fov: 100 });
+  const g = mk({}, st.mem); g.save(); g.reset();
+  assert.equal(loadPrefs(st, d).fov, 100);
 });
 console.log(`\n${n} tests passed`);

@@ -66,6 +66,10 @@ Format: `docs/INVENTORY.md`. Items, recipes and abilities are data in `grimoire/
 - Pickups are placed by `World.placePickups()` with its own random stream. Each has a unique flag; never reuse one (a duplicated flag hides several pickups at once).
 - Test by playing, as with models: headless Playwright can press keys (`i`, `f`, digits), read `window.emberforge.game`, and screenshot the pack and wheel. Real mouse clicks and pointer lock cannot be tested headless; say so.
 
+## Menus and options
+
+The pause menu (`src/ui/pause.js`) opens whenever the mouse is released after play has started. Player options live in `src/core/prefs.js` (pure functions, tested in `tools/test-game.mjs`), never in the game save. To add an option, add it to `defaultPrefs`, `sanitizePrefs` and `applyPrefs`, and to the menu's lists. A new key binding goes in `src/ui/keys.js`, which feeds both the start card and the pause menu. Menu code can be tested headless without pointer lock: it only needs `?autostart` and the Esc key.
+
 ## Links
 
 Whenever a new page or tool gets its own URL, add it to the **Links** table at the top of `README.md` in the same change.

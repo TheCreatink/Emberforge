@@ -15,6 +15,9 @@
     "mouseSensitivity": 1.0,
     "swimSpeed": 3.2
   },
+  "audio": {
+    "master": 0.8
+  },
   "camera": {
     "mode": "first",
     "fov": 75,
