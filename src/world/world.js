@@ -178,6 +178,10 @@ export class World {
       const y = f.y0 + (f.y1 - f.y0) * ((lz + f.hd) / (2 * f.hd));
       if (y > g && y <= fromY + 0.5) g = y;
     }
+    // Low colliders (rocks, an altar) are stepping stones: standing inside one puts you on its top.
+    for (const c of this.nearbyColliders(x, z)) {
+      if (c.top !== undefined && c.top > g && c.top <= fromY + 0.5 && Math.hypot(x - c.x, z - c.z) < c.r) g = c.top;
+    }
     return g;
   }
 
@@ -188,7 +192,7 @@ export class World {
     obj.rotation.y = rotY;
     this.addProp(obj);
     const c = Math.cos(rotY), s = Math.sin(rotY);
-    for (const col of obj.userData.colliders ?? []) this.addCollider(x + col.x * c + col.z * s, z - col.x * s + col.z * c, col.r);
+    for (const col of obj.userData.colliders ?? []) this.addCollider(x + col.x * c + col.z * s, z - col.x * s + col.z * c, col.r, col.h === undefined ? undefined : y + col.h);
     for (const l of obj.userData.lights ?? []) {
       const light = new THREE.PointLight(this.palette[l.color] ?? l.color, l.intensity, l.distance, 1.6);
       light.position.set(...l.pos);
@@ -287,8 +291,10 @@ export class World {
     return new THREE.Vector3(0, t.heightAt(0, 0), 0);
   }
 
-  addCollider(x, z, r) {
+  /** A circle on the ground. With `top` (an absolute height) it is a low obstacle: the player can jump onto it and stand on it. */
+  addCollider(x, z, r, top) {
     const c = { x, z, r };
+    if (top !== undefined) c.top = top;
     this.colliders.push(c);
     const key = (Math.floor(x / 8)) + ',' + (Math.floor(z / 8));
     if (!this.grid.has(key)) this.grid.set(key, []);
@@ -377,7 +383,8 @@ export class World {
       });
       const ids = { a: 'boulder-a', b: 'boulder-b', old: 'rock' };
       for (const [k, list] of Object.entries(kinds)) if (list.length) this.addProp(this.armoury.buildInstanced(ids[k], list));
-      for (const pt of rockPts) this.addCollider(pt.x, pt.z, 0.8 * pt.scale);
+      // Tight circle with a top, so small boulders can be jumped onto and over.
+      for (const pt of rockPts) this.addCollider(pt.x, pt.z, 0.6 * pt.scale, pt.y + 0.8 * pt.scale);
     }
   }
 
