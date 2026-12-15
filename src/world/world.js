@@ -103,7 +103,7 @@ export class World {
 
     const w = this.settings.world;
     this.scene.fog.density = w.fogDensity;
-    this.terrain = new Terrain(w, this.palette);
+    this.terrain = new Terrain(w, this.palette, this.armoury.lib);
     this.terrainGroup = this.terrain.group;
     this.scene.add(this.terrainGroup);
     this.updateTimeOfDay();
@@ -113,13 +113,19 @@ export class World {
     // Building sites: level ground reserved before the terrain is built. Each uses its own random stream,
     // so adding a site never moves the tower, trees or rocks that came before it.
     this.sites = [];
+    this.keepOut = []; // spots reserved for rock formations: trees, rocks and ground cover keep clear
     this.hamletSite = this.addSite('hamlet', rand, { r: 12, fall: 8, minD: 40, maxD: 80 });
     this.ruinSite = this.addSite('ruin', mulberry32(w.seed * 31 + 99), { r: 8.5, fall: 6, minD: 45, maxD: 90 });
+    this.stonesSite = this.addSite('stones', mulberry32(w.seed * 31 + 313), { r: 9, fall: 6, minD: 35, maxD: 95 });
     this.terrain.build();
     this.placeLandmarks(rand);
     this.placeHamlet();
     this.placeRuin();
+    this.planOutcrops();
     this.placeNature(rand);
+    this.placeStones();
+    this.placeOutcrops();
+    this.placeGroundCover();
     this.placePickups();
   }
 
@@ -134,7 +140,7 @@ export class World {
 
   /** True when (x, z) is inside any building site, plus `pad`. Trees and rocks keep out of these. */
   nearSite(x, z, pad = 0) {
-    return this.sites.some((s) => Math.hypot(x - s.x, z - s.z) < s.r + pad);
+    return this.sites.some((s) => Math.hypot(x - s.x, z - s.z) < s.r + pad) || this.keepOut.some((k) => Math.hypot(x - k.x, z - k.z) < k.r + pad);
   }
 
   /** A fairly level, dry spot minD to maxD from the spawn, clear of other sites. Faces the spawn. */
@@ -342,13 +348,123 @@ export class World {
       return new THREE.Matrix4().compose(p, q, s);
     });
     if (treePts.length) {
-      this.addProp(this.armoury.buildInstanced('pine', mats(treePts, 0.8, 0.9, 0.08)));
+      // Same positions, sizes and colliders as ever; only the look changes. Species follow altitude, picked by a hash of
+      // the position so it never touches the random stream. Low ground gets oak and birch, the hills stay pine.
+      const all = mats(treePts, 0.8, 0.9, 0.08), kinds = { pine: [], oak: [], birch: [] }, fit = new THREE.Matrix4();
+      const pineId = this.armoury.has('pine-smith') ? 'pine-smith' : 'pine';
+      treePts.forEach((pt, i) => {
+        const r = Math.abs(Math.sin(pt.x * 12.9898 + pt.z * 78.233) * 43758.5453) % 1;
+        let kind = 'pine';
+        if (this.armoury.has('oak') && this.armoury.has('birch')) {
+          if (pt.y < wl + 7) kind = r < 0.4 ? 'oak' : r < 0.62 ? 'birch' : 'pine';
+          else if (pt.y < wl + 11 && r < 0.12) kind = 'birch';
+        }
+        // The new trees are taller than the old pine, so they are drawn a little smaller.
+        const f = kind === 'oak' ? 0.78 : kind === 'birch' ? 0.85 : 1;
+        kinds[kind].push(f === 1 ? all[i] : all[i].clone().multiply(fit.makeScale(f, f, f)));
+      });
+      for (const [kind, list] of Object.entries(kinds)) if (list.length) this.addProp(this.armoury.buildInstanced(kind === 'pine' ? pineId : kind, list));
       for (const pt of treePts) this.addCollider(pt.x, pt.z, 0.35 * pt.scale);
     }
     if (rockPts.length) {
-      this.addProp(this.armoury.buildInstanced('rock', mats(rockPts, 0.6, 1.1, 0.5)));
+      // Same positions, sizes and colliders as ever. Boulders come in two shapes, picked by a hash of the position.
+      const all = mats(rockPts, 0.6, 1.1, 0.5), kinds = { a: [], b: [], old: [] }, fit = new THREE.Matrix4();
+      const smith = this.armoury.has('boulder-a') && this.armoury.has('boulder-b');
+      rockPts.forEach((pt, i) => {
+        const r = Math.abs(Math.sin(pt.x * 4.1414 + pt.z * 91.7) * 43758.5453) % 1;
+        if (!smith) kinds.old.push(all[i]);
+        else (r < 0.6 ? kinds.a : kinds.b).push(all[i].clone().multiply(fit.makeScale(0.62, 0.62, 0.62)));
+      });
+      const ids = { a: 'boulder-a', b: 'boulder-b', old: 'rock' };
+      for (const [k, list] of Object.entries(kinds)) if (list.length) this.addProp(this.armoury.buildInstanced(ids[k], list));
       for (const pt of rockPts) this.addCollider(pt.x, pt.z, 0.8 * pt.scale);
     }
+  }
+
+  /** A ring of standing stones round an altar, on its own level site. Own stream, so nothing else moves. */
+  placeStones() {
+    const s = this.stonesSite;
+    if (!s || !this.armoury.has('standing-stone')) return;
+    const rand = mulberry32(this.settings.world.seed * 31 + 314);
+    if (this.armoury.has('altar-stone')) this.placeModel('altar-stone', s.x, s.z, s.rot, s.h);
+    const n = 7;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + (rand() - 0.5) * 0.15, d = 5 + rand() * 0.6;
+      const x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d;
+      // Stones face the centre; the rune side is +z in model space.
+      this.placeModel(i % 3 === 1 && this.armoury.has('standing-stone-b') ? 'standing-stone-b' : 'standing-stone', x, z, Math.atan2(s.x - x, s.z - z), this.terrain.heightAt(x, z) - 0.05);
+    }
+    this.pois.push({ id: 'stones', name: 'Standing stones', pos: new THREE.Vector3(s.x, s.h + 1, s.z), radius: 8, prompt: 'Study the standing stones' });
+  }
+
+  /** Picks the spots for the outcrops and the arch (own streams: seed * 31 + 411 and + 412) and reserves them. */
+  planOutcrops() {
+    this.outcropPlan = null;
+    if (!this.armoury.has('rock-outcrop')) return;
+    const t = this.terrain, w = this.settings.world, wl = w.waterLevel;
+    let arch = null;
+    const ok = (x, z, h, up) => h > wl + 0.8 && up > 0.8 && Math.hypot(x - this.spawn.x, z - this.spawn.z) > 14 && !this.nearSite(x, z, 5) && !(this.towerSpot && Math.hypot(x - this.towerSpot.x, z - this.towerSpot.z) < 12) && !(arch && Math.hypot(x - arch.x, z - arch.z) < 10);
+    if (this.armoury.has('rock-arch')) {
+      arch = t.scatter(1, mulberry32(w.seed * 31 + 412), (x, z, h, up) => ok(x, z, h, up) && up > 0.92 && h > wl + 2)[0] ?? null;
+      if (arch) this.keepOut.push({ x: arch.x, z: arch.z, r: 4.5 });
+    }
+    // Flat-ish ground only, so a slab never hangs in the air on a slope.
+    const rand = mulberry32(w.seed * 31 + 411);
+    const pts = t.scatter(Math.round(16 * w.rockDensity), rand, (x, z, h, up) => ok(x, z, h, up) && up > 0.9);
+    for (const pt of pts) this.keepOut.push({ x: pt.x, z: pt.z, r: 3.2 });
+    this.outcropPlan = { arch, pts, rand };
+  }
+
+  /** Places the planned outcrops and arch. */
+  placeOutcrops() {
+    const plan = this.outcropPlan;
+    if (!plan) return;
+    if (plan.arch) this.placeModel('rock-arch', plan.arch.x, plan.arch.z, plan.rand() * Math.PI * 2, plan.arch.y - 0.1);
+    for (const pt of plan.pts) this.placeModel('rock-outcrop', pt.x, pt.z, plan.rand() * Math.PI * 2, pt.y - 0.3);
+  }
+
+  /**
+   * Ground cover: bushes, grass, ferns, flowers and mushrooms. Each kind has its own random stream, so none of it moves
+   * the trees, rocks, landmarks or pickups. `world.groundCover` (0 to 2) scales the counts; 0 turns it off.
+   * Instanced, no shadows (except bushes) and no colliders: you walk through it.
+   */
+  placeGroundCover() {
+    const w = this.settings.world, k = w.groundCover ?? 1;
+    if (k <= 0) return;
+    const t = this.terrain, wl = w.waterLevel, spawn = this.spawn;
+    const q = new THREE.Quaternion(), e = new THREE.Euler(), sv = new THREE.Vector3(), pv = new THREE.Vector3();
+    const place = (id, seed, count, ok, { smin = 0.8, svar = 0.5, shadow = false, lift = -0.03, around } = {}) => {
+      if (!this.armoury.has(id) || count < 1) return;
+      const rand = mulberry32(w.seed * 31 + seed), mats = [];
+      for (let tries = 0; mats.length < count && tries < count * 25; tries++) {
+        let x, z;
+        if (around) { const c = around[Math.floor(rand() * around.length)], a = rand() * 6.283, d = Math.sqrt(rand()) * c.r; x = c.x + Math.cos(a) * d; z = c.z + Math.sin(a) * d; }
+        else { x = (rand() * 2 - 1) * (t.half - 4); z = (rand() * 2 - 1) * (t.half - 4); }
+        const h = t.heightAt(x, z), up = t.normalAt(x, z).y, jr = rand(), sr = rand(), tr = rand();
+        if (h < wl + 1.1 || up < 0.88 || this.nearSite(x, z, 0.5) || Math.hypot(x - spawn.x, z - spawn.z) < 2.5 || !ok(x, z, h, up)) continue;
+        const sc = smin + sr * svar;
+        e.set((tr - 0.5) * 0.25, jr * Math.PI * 2, (tr - 0.5) * 0.25); q.setFromEuler(e);
+        mats.push(new THREE.Matrix4().compose(pv.set(x, h + lift, z), q, sv.set(sc, sc * (0.9 + tr * 0.3), sc)));
+      }
+      if (!mats.length) return;
+      const group = this.armoury.buildInstanced(id, mats);
+      group.traverse((o) => { if (o.isMesh) { o.castShadow = shadow; o.frustumCulled = true; } });
+      this.addProp(group);
+      return mats;
+    };
+    const lowland = (x, z, h) => h < w.heightScale * 0.5;
+    place('bush', 4201, Math.round(70 * k), lowland, { smin: 0.8, svar: 0.7, shadow: true, lift: -0.05 });
+    place('grass-tuft', 4202, Math.round(900 * k), lowland, { smin: 0.8, svar: 0.9 });
+    place('fern', 4203, Math.round(100 * k), (x, z, h) => h > wl + 2.5 && h < w.heightScale * 0.55, { smin: 0.8, svar: 0.7 });
+    // Wildflowers grow in drifts: pick drift centres first, then scatter within them.
+    const rd = mulberry32(w.seed * 31 + 4204), drifts = [];
+    for (let i = 0; i < Math.round(26 * k) * 4 && drifts.length < Math.round(26 * k); i++) {
+      const x = (rd() * 2 - 1) * (t.half - 12), z = (rd() * 2 - 1) * (t.half - 12), h = t.heightAt(x, z);
+      if (h > wl + 1.5 && h < w.heightScale * 0.4 && t.normalAt(x, z).y > 0.95 && !this.nearSite(x, z, 3)) drifts.push({ x, z, r: 2.6 });
+    }
+    if (drifts.length) place('wildflowers', 4205, Math.round(drifts.length * 6), lowland, { smin: 1.0, svar: 0.7, around: drifts });
+    // Mushrooms huddle at the edge of the woods: near drift-free forest floor.
+    place('mushrooms', 4206, Math.round(40 * k), (x, z, h) => h > wl + 2 && h < w.heightScale * 0.5, { smin: 0.9, svar: 0.8, lift: -0.02 });
   }
 
   addProp(obj) {

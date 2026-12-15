@@ -4,20 +4,20 @@
 import { mulberry32 } from '../core/noise.js';
 
 /** Tileable value noise: `freq` lattice cells across the tile, wrapping at the edges. Returns a function (u, v in 0..1) -> 0..1. */
-function tileNoise(freq, rand) {
-  const grid = Float32Array.from({ length: freq * freq }, () => rand());
+function tileNoise(freq, rand, freqY = freq) {
+  const grid = Float32Array.from({ length: freq * freqY }, () => rand());
   const fade = (t) => t * t * (3 - 2 * t);
   return (u, v) => {
-    const x = (((u * freq) % freq) + freq) % freq, y = (((v * freq) % freq) + freq) % freq;
-    const x0 = Math.floor(x), y0 = Math.floor(y), x1 = (x0 + 1) % freq, y1 = (y0 + 1) % freq, fx = fade(x - x0), fy = fade(y - y0);
+    const x = (((u * freq) % freq) + freq) % freq, y = (((v * freqY) % freqY) + freqY) % freqY;
+    const x0 = Math.floor(x), y0 = Math.floor(y), x1 = (x0 + 1) % freq, y1 = (y0 + 1) % freqY, fx = fade(x - x0), fy = fade(y - y0);
     const a = grid[y0 * freq + x0], b = grid[y0 * freq + x1], c = grid[y1 * freq + x0], d = grid[y1 * freq + x1];
     return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
   };
 }
 
 /** Several octaves of tileable noise, normalised to 0..1. */
-function fbm(rand, base = 4, octaves = 3) {
-  const layers = Array.from({ length: octaves }, (_, i) => tileNoise(base * 2 ** i, rand));
+function fbm(rand, base = 4, octaves = 3, baseY = base) {
+  const layers = Array.from({ length: octaves }, (_, i) => tileNoise(base * 2 ** i, rand, baseY * 2 ** i));
   return (u, v) => { let s = 0, t = 0; layers.forEach((n, i) => { const w = 0.5 ** i; s += n(u, v) * w; t += w; }); return s / t; };
 }
 
@@ -31,12 +31,12 @@ const painters = {
   },
   /** Vertical (or horizontal) boards with grain, gaps and nails. */
   planks(ctx, n, spec, rand) {
-    const boards = spec.boards ?? 5, grain = fbm(rand, 4, 2), fine = tileNoise(32, rand), horiz = spec.dir === 'u';
+    const boards = spec.boards ?? 5, grain = fbm(rand, 8, 2, 2), fine = tileNoise(64, rand, 8), horiz = spec.dir === 'u';
     const tone = Array.from({ length: boards }, () => 0.8 + rand() * 0.18), joint = Array.from({ length: boards }, () => 0.15 + rand() * 0.7);
     per(ctx, n, (u0, v0) => {
       const u = horiz ? v0 : u0, v = horiz ? u0 : v0; // u across the boards, v along them
       const b = Math.min(boards - 1, Math.floor(u * boards)), local = u * boards - b;
-      let val = tone[b] - 0.07 * grain(u * 2, v * 0.6) + 0.05 * Math.sin((local * 9 + grain(u * 6, v * 1.5) * 7) * Math.PI) * 0.5 - 0.05 * fine(u * 2, v * 0.25);
+      let val = tone[b] - 0.07 * grain(u, v) + 0.025 * Math.sin((local * 9 + grain(u * 3, v) * 7) * Math.PI) - 0.05 * fine(u, v);
       if (local < 0.045 || local > 0.955) val = 0.42;
       if (Math.abs(v - joint[b]) < 0.012) val = 0.5;
       return val;
@@ -48,8 +48,8 @@ const painters = {
   },
   /** Long fibres, for beams and logs. */
   grain(ctx, n, spec, rand) {
-    const a = fbm(rand, 3, 2), fine = tileNoise(48, rand), horiz = spec.dir !== 'v';
-    per(ctx, n, (u0, v0) => { const u = horiz ? u0 : v0, v = horiz ? v0 : u0; return 0.88 - 0.08 * (a(u * 0.4, v * 3) - 0.4) - 0.07 * fine(u * 0.1, v) + 0.03 * Math.sin((v * 14 + a(u * 0.5, v * 2) * 6) * Math.PI); });
+    const a = fbm(rand, 2, 2, 12), fine = tileNoise(2, rand, 48), horiz = spec.dir !== 'v';
+    per(ctx, n, (u0, v0) => { const u = horiz ? u0 : v0, v = horiz ? v0 : u0; return 0.88 - 0.08 * (a(u, v) - 0.4) - 0.07 * fine(u, v) + 0.03 * Math.sin((v * 14 + a(u, v) * 6) * Math.PI); });
   },
   /** Irregular stone blocks with mortar. */
   stone(ctx, n, spec, rand) {
@@ -94,10 +94,80 @@ const painters = {
   },
   /** Brushed or rusty metal with scratches. */
   metal(ctx, n, spec, rand) {
-    const streak = tileNoise(64, rand), patch = fbm(rand, 4, 3), horiz = spec.dir !== 'v';
-    per(ctx, n, (u0, v0) => { const u = horiz ? u0 : v0, v = horiz ? v0 : u0; return 0.9 - 0.1 * streak(u * 0.05, v) - 0.22 * Math.max(0, patch(u, v) - 0.55) * 2; });
+    const streak = tileNoise(3, rand, 64), patch = fbm(rand, 4, 3), horiz = spec.dir !== 'v';
+    per(ctx, n, (u0, v0) => { const u = horiz ? u0 : v0, v = horiz ? v0 : u0; return 0.9 - 0.1 * streak(u, v) - 0.22 * Math.max(0, patch(u, v) - 0.55) * 2; });
     ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1;
     for (let i = 0; i < (spec.scratches ?? 14); i++) { const y = rand() * n, x = rand() * n, l = 6 + rand() * 24; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + l, y + (rand() - 0.5) * 3); ctx.stroke(); }
+  },
+  /** Furrowed bark, running up the trunk (v). */
+  bark(ctx, n, spec, rand) {
+    const furrow = tileNoise(spec.furrows ?? 10, rand, 3), fine = tileNoise(24, rand, 12), blotch = fbm(rand, 3, 2);
+    per(ctx, n, (u, v) => { const f = furrow(u, v); return 0.38 + 0.6 * Math.min(1, f * 1.5) - 0.12 * fine(u, v) - 0.12 * Math.max(0, blotch(u, v) - 0.5); });
+  },
+  /** Pale papery bark with dark horizontal marks. */
+  birch(ctx, n, spec, rand) {
+    const f = fbm(rand, 4, 2);
+    per(ctx, n, (u, v) => 0.97 - 0.1 * f(u, v));
+    for (let i = 0; i < (spec.marks ?? 34); i++) {
+      const x = rand() * n, y = rand() * n, w = 8 + rand() * 34, h = 2 + rand() * 3;
+      ctx.fillStyle = grey(0.18 + rand() * 0.3);
+      for (const dx of [-n, 0, n]) ctx.fillRect(x + dx, y, w, h);
+    }
+  },
+  /** Blotchy clumps of leaves with lighter and darker flecks. */
+  foliage(ctx, n, spec, rand) {
+    const f = fbm(rand, 5, 3), c = spec.contrast ?? 0.42;
+    per(ctx, n, (u, v) => 0.98 - c * Math.max(0, f(u, v) - 0.42) * 2);
+    for (let i = 0; i < (spec.flecks ?? 150); i++) {
+      const x = rand() * n, y = rand() * n, r = 2 + rand() * 3, a = rand() * Math.PI, light = rand() > 0.45;
+      ctx.fillStyle = grey(light ? 1 : 0.52 + rand() * 0.15);
+      for (const dx of [-n, 0, n]) for (const dy of [-n, 0, n]) { ctx.beginPath(); ctx.ellipse(x + dx, y + dy, r, r * 0.55, a, 0, Math.PI * 2); ctx.fill(); }
+    }
+  },
+  /** Short crossing strokes, for pine needles. */
+  needles(ctx, n, spec, rand) {
+    ctx.fillStyle = grey(0.78); ctx.fillRect(0, 0, n, n);
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < (spec.strokes ?? 520); i++) {
+      const x = rand() * n, y = rand() * n, len = 5 + rand() * 7, a = Math.PI / 2 + (rand() - 0.5) * 1.6;
+      ctx.strokeStyle = grey(0.5 + rand() * 0.5);
+      for (const dx of [-n, 0, n]) for (const dy of [-n, 0, n]) { ctx.beginPath(); ctx.moveTo(x + dx, y + dy); ctx.lineTo(x + dx + Math.cos(a) * len, y + dy + Math.sin(a) * len); ctx.stroke(); }
+    }
+  },
+  /** Meadow: soft patches with short blade flecks. Meant for ground, so it stays calm. */
+  grass(ctx, n, spec, rand) {
+    const k = n / 128, f = fbm(rand, 4, 3), g = fbm(rand, 12, 2), c = spec.contrast ?? 0.16;
+    per(ctx, n, (u, v) => 0.97 - c * Math.max(0, f(u, v) - 0.35) - 0.07 * g(u, v));
+    ctx.lineWidth = Math.max(1, 1.1 * k);
+    for (let i = 0; i < (spec.blades ?? 700) * k * k; i++) {
+      const x = rand() * n, y = rand() * n, len = (2.5 + rand() * 4) * k, lean = (rand() - 0.5) * 0.9, dark = rand() > 0.4;
+      ctx.strokeStyle = grey(dark ? 0.78 + rand() * 0.12 : 1);
+      for (const dx of [-n, 0, n]) for (const dy of [-n, 0, n]) { ctx.beginPath(); ctx.moveTo(x + dx, y + dy); ctx.lineTo(x + dx + lean * len, y + dy - len); ctx.stroke(); }
+    }
+  },
+  /** Fine sand with wind ripples. */
+  sand(ctx, n, spec, rand) {
+    const f = fbm(rand, 4, 3), fine = tileNoise(48, rand), warp = fbm(rand, 3, 2);
+    per(ctx, n, (u, v) => 0.95 - 0.07 * fine(u, v) - 0.08 * f(u, v) + 0.04 * Math.sin((v * 9 + warp(u, v) * 5) * Math.PI * 2) * 0.5);
+  },
+  /** Layered rock: horizontal strata, cracks and speckle. */
+  rockface(ctx, n, spec, rand) {
+    const bands = spec.bands ?? 9, strata = tileNoise(3, rand, bands), f = fbm(rand, 5, 3), speck = tileNoise(64, rand);
+    per(ctx, n, (u, v) => { const b = strata(u, v); return 0.72 + 0.28 * (Math.floor(b * 4) / 4) - 0.1 * f(u, v) - 0.1 * speck(u, v); });
+    const k = n / 128;
+    ctx.strokeStyle = grey(0.4); ctx.lineWidth = Math.max(1, 1.1 * k);
+    for (let i = 0; i < (spec.cracks ?? 7); i++) {
+      let x = rand() * n, y = rand() * n; ctx.beginPath(); ctx.moveTo(x, y);
+      for (let j = 0; j < 5; j++) { x += (rand() - 0.5) * 18 * k; y += (6 + rand() * 12) * k; ctx.lineTo(x, y); }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = grey(0.85); ctx.lineWidth = Math.max(1, k);
+    for (let i = 0; i < 12; i++) { const y = rand() * n, x = rand() * n; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (10 + rand() * 22) * k, y); ctx.stroke(); }
+  },
+  /** Packed snow, barely textured. */
+  snow(ctx, n, spec, rand) {
+    const f = fbm(rand, 5, 3);
+    per(ctx, n, (u, v) => 0.99 - 0.07 * f(u, v));
   },
   /** Plain fine noise, for anything that just needs some life. */
   noise(ctx, n, spec, rand) {
