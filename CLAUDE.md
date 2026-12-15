@@ -40,7 +40,10 @@ Rules that came from mistakes:
 - **Avoid coplanar faces.** Two faces in the same plane flicker against each other. The validator now warns about overlapping same-facing coplanar faces of different colours (it ignores same-colour overlaps and downward faces on the ground). Fix them by moving one by about 1 cm. Flush ends of parts that meet at a corner are the usual cause.
 - Model whatever the camera will see. First-person players see things close up, so fine detail on doors, windows and props matters.
 - Declare `colliders` for anything the player should not walk through, and `lights` for glowing things.
-- No boolean cuts yet. Build openings from several boxes.
+- Openings: use `cuts` on a box (Blacksmith) instead of building a doorway from several boxes. Cuts are axis-aligned boxes only.
+- **Bench or Blacksmith?** Bench models (plain primitives, vertex colours) are for blockouts and anything seen from far away or in numbers (trees, rocks). Blacksmith models (`mat`, `chamfer`, `cuts`, `jitter`, `lathe`, `extrude`) are for hero pieces the player walks up to. Do not texture everything: a Blacksmith model costs about 10 to 30 times the triangles. Check the Blacksmith budget (`budget` on the model) and say what the model costs.
+- Run `node tools/test-forge.mjs` after any change to `src/forge/`.
+- Judge Blacksmith models close up too: place one in the game and screenshot it from first person (the cottage looked right on the contact sheet and the texture bugs only showed on the mirrored half).
 - Say plainly what you did and did not look at. Do not claim a visual check you did not make.
 
 ## Putting a model in the game

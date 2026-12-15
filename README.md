@@ -54,7 +54,11 @@ Useful URL options:
 | Tab | Open or close the tuning panel |
 | Esc | Release the mouse |
 
-## What is in 0.3
+## What is in 0.4
+
+- **Blacksmith** (new): a stronger model builder for hero pieces, on top of the same format. Procedural textures (plaster, planks, stone, shingles, grain, moss, metal) from `grimoire/materials.json`, bevelled boxes, spun and extruded shapes, real door and window openings (`cuts`), hand-made wobble, mud at the base. `cottage-smith` is the first model: a timber-framed cottage with recessed windows, shutters, flower boxes, a lantern and a woodpile. The Bench stays for fast blockouts. See `docs/MODEL-FORMAT.md`.
+
+## What was in 0.3
 
 - **Inventory, wheel and abilities** (new). Pick up scrap, crystals, herbs and planks around the island. Craft a lantern, a tonic and a scanner in the pack (**I**). Three limit styles you can switch live (slots, carry weight, pouches), and a radial wheel (hold **F**) or a hotbar (1 to 8). Abilities: dash, launch, slow time, scan, place lantern, drink tonic. Climb the ruin's stairs for the tower key, open the watchtower, wear the spring boots and **launch** unlocks. Progress saves in your browser (add `?fresh` to the link to ignore it). All of it is data: `grimoire/items.json`, `recipes.json`, `abilities.json`; see `docs/INVENTORY.md`.
 
@@ -80,6 +84,7 @@ The format is documented in [`docs/MODEL-FORMAT.md`](docs/MODEL-FORMAT.md). Bool
 npm install && npx playwright install chromium
 node tools/validate.mjs            # check every model, no browser needed
 node tools/test-game.mjs           # unit tests for inventory, crafting, abilities, save/load
+node tools/test-forge.mjs          # unit tests for the Blacksmith geometry (cuts, bevels, textures coordinates)
 node tools/loop.mjs cottage        # validate + six-view contact sheet in tools/out/ (one round of the look-and-fix loop)
 node tools/sheet.mjs cottage       # just the contact sheet
 node tools/sheet.mjs --all
@@ -99,11 +104,14 @@ grimoire/             all content as data (edit these, not the code)
   settings.json       tuning values: player, camera, world
   palette.json        the house colour palette
   items.json          items, recipes.json crafting, abilities.json abilities
+  materials.json      Blacksmith procedural textures
   armoury/            primitive models, one JSON file each, listed in index.json
 src/
   main.js             wires everything together
   core/               input, seeded noise
   forge/forge.js      turns armoury JSON into flat-shaded meshes, and validates it
+  forge/smith.js      Blacksmith shapes: bevel, cut box, lathe, extrude, wobble
+  forge/textures.js   procedural texture painters
   world/              terrain and world assembly (sky, light, props, landmarks)
   player/             player controller and the camera rig
   bench/              Forge Bench
