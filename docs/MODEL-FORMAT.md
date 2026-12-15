@@ -71,10 +71,10 @@ Order of operations for each copy: mirror, then repeat step, then the part's own
 Run `node tools/validate.mjs` (all models) or `node tools/validate.mjs cottage`.
 
 - **Errors** (exit code 1): unknown shape, bad `size`, bad colour, missing `use` target, bad `repeat` or `mirror`.
-- **Warnings**: pieces that do not touch each other (probably floating), a model more than 5 cm above the ground or more than 0.35 m below it.
+- **Warnings**: pieces that do not touch each other (probably floating), a model more than 5 cm above the ground or more than 0.35 m below it, and parts that share an overlapping flat face of different colours (z-fighting).
 - **Info**: more than 3000 triangles.
 
-The validator cannot see **z-fighting**. Two faces in the same plane flicker against each other. Offset one by about 1 cm.
+**Z-fighting**: two faces in the same plane flicker against each other. The validator reports the pairs; offset one of each pair by about 1 cm. It ignores overlaps of the same colour (they look identical) and downward faces resting on the ground (never seen).
 
 ## Not supported yet
 

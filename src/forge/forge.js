@@ -190,6 +190,63 @@ export function flattenModel(def, palette, resolve = () => undefined) {
   return { leaves, issues, stats: measure(leaves, def, issues), colliders, lights };
 }
 
+/**
+ * Z-fighting finder. Two faces that face the same way, lie in the same plane (within 2 mm) and overlap
+ * will flicker against each other. Returns [{ a, b, area }] for part pairs that do this.
+ */
+export function findCoplanar(leaves, tol = 0.002, minArea = 1e-4) {
+  const tris = [];
+  leaves.forEach((leaf, li) => {
+    const p = leaf.geo.attributes.position.array;
+    for (let i = 0; i < p.length; i += 9) {
+      const A = new THREE.Vector3(p[i], p[i + 1], p[i + 2]), B = new THREE.Vector3(p[i + 3], p[i + 4], p[i + 5]), C = new THREE.Vector3(p[i + 6], p[i + 7], p[i + 8]);
+      const n = new THREE.Vector3().crossVectors(B.clone().sub(A), C.clone().sub(A));
+      if (n.length() < 1e-9) continue;
+      n.normalize();
+      // 2D basis in the plane
+      const u = Math.abs(n.x) < 0.9 ? new THREE.Vector3(1, 0, 0).cross(n).normalize() : new THREE.Vector3(0, 1, 0).cross(n).normalize();
+      const v = new THREE.Vector3().crossVectors(n, u);
+      const pts = [A, B, C].map((q) => [q.dot(u), q.dot(v)]);
+      // Faces lying on the ground pointing down are never seen, so they cannot flicker visibly.
+      if (n.y < -0.99 && A.y < 0.005) continue;
+      tris.push({ li, n, d: n.dot(A), pts, key: [Math.round(n.x * 50), Math.round(n.y * 50), Math.round(n.z * 50)].join(',') });
+    }
+  });
+  // Two overlapping faces of the same colour look identical, so only different colours show a flicker.
+  const col = leaves.map((l) => { const c = l.geo.attributes.color?.array; return c ? [c[0], c[1], c[2]] : [0, 0, 0]; });
+  const sameColour = (a, b) => Math.abs(col[a][0] - col[b][0]) + Math.abs(col[a][1] - col[b][1]) + Math.abs(col[a][2] - col[b][2]) < 0.01 && !!leaves[a].emissive === !!leaves[b].emissive;
+  const byKey = new Map();
+  for (const t of tris) { if (!byKey.has(t.key)) byKey.set(t.key, []); byKey.get(t.key).push(t); }
+  const found = new Map();
+  const overlap = (P, Q) => {
+    // strict SAT: triangles overlap in area only if no edge normal separates them
+    for (const T of [P, Q]) for (let i = 0; i < 3; i++) {
+      const a = T[i], b = T[(i + 1) % 3], ax = -(b[1] - a[1]), ay = b[0] - a[0];
+      const proj = (X) => X.map((q) => q[0] * ax + q[1] * ay);
+      const p1 = proj(P), p2 = proj(Q), e = 1e-6 * Math.hypot(ax, ay);
+      if (Math.max(...p1) <= Math.min(...p2) + e || Math.max(...p2) <= Math.min(...p1) + e) return false;
+    }
+    return true;
+  };
+  const bboxArea = (P, Q) => {
+    const lo = (T, k) => Math.min(...T.map((q) => q[k])), hi = (T, k) => Math.max(...T.map((q) => q[k]));
+    return Math.max(0, Math.min(hi(P, 0), hi(Q, 0)) - Math.max(lo(P, 0), lo(Q, 0))) * Math.max(0, Math.min(hi(P, 1), hi(Q, 1)) - Math.max(lo(P, 1), lo(Q, 1)));
+  };
+  for (const group of byKey.values()) {
+    group.sort((a, b) => a.d - b.d);
+    for (let i = 0; i < group.length; i++) for (let j = i + 1; j < group.length && group[j].d - group[i].d <= tol; j++) {
+      const a = group[i], b = group[j];
+      if (a.li === b.li || sameColour(a.li, b.li)) continue;
+      if (a.n.dot(b.n) < 0.99) continue;
+      const area = bboxArea(a.pts, b.pts);
+      if (area < minArea || !overlap(a.pts, b.pts)) continue;
+      const k = a.li < b.li ? a.li + ':' + b.li : b.li + ':' + a.li;
+      found.set(k, (found.get(k) ?? 0) + area);
+    }
+  }
+  return [...found].map(([k, area]) => { const [x, y] = k.split(':').map(Number); return { a: leaves[x].id, b: leaves[y].id, area }; }).sort((p, q) => q.area - p.area);
+}
+
 /** Bounds, triangle count and a connectedness check, with advice added to `issues`. */
 function measure(leaves, def, issues) {
   const box = new THREE.Box3();
@@ -223,6 +280,11 @@ function measure(leaves, def, issues) {
   if (!isScene) {
     if (stats.min[1] > 0.05) issues.push({ level: 'warn', path: 'model', msg: `The lowest point is ${stats.min[1].toFixed(2)} m above the ground. Models should sit on y = 0.` });
     if (stats.min[1] < -0.35) issues.push({ level: 'warn', path: 'model', msg: `The model sinks ${(-stats.min[1]).toFixed(2)} m below the ground (y = 0).` });
+  }
+  const zf = findCoplanar(leaves);
+  if (zf.length) {
+    const show = zf.slice(0, 3).map((z) => `${z.a} and ${z.b}`).join('; ');
+    issues.push({ level: 'warn', path: 'model', msg: `${zf.length} pair${zf.length > 1 ? 's' : ''} of parts share a flat face and will flicker (z-fighting): ${show}${zf.length > 3 ? '; and more' : ''}. Move one of each pair by about 1 cm.` });
   }
   if (triangles > 3000 && !isScene) issues.push({ level: 'info', path: 'model', msg: `${triangles} triangles is heavy for a prop; consider fewer segments.` });
   return stats;
