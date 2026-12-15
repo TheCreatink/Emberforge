@@ -432,6 +432,7 @@ export class Armoury {
     const out = new THREE.Group();
     for (const child of proto.children) {
       const inst = new THREE.InstancedMesh(child.geometry, child.material, matrices.length);
+      inst.name = child.name;
       inst.castShadow = child.castShadow;
       inst.receiveShadow = child.receiveShadow;
       matrices.forEach((m, i) => inst.setMatrixAt(i, m));

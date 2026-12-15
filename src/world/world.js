@@ -120,6 +120,7 @@ export class World {
     this.placeHamlet();
     this.placeRuin();
     this.placeNature(rand);
+    this.placeGroundCover();
     this.placePickups();
   }
 
@@ -342,13 +343,72 @@ export class World {
       return new THREE.Matrix4().compose(p, q, s);
     });
     if (treePts.length) {
-      this.addProp(this.armoury.buildInstanced('pine', mats(treePts, 0.8, 0.9, 0.08)));
+      // Same positions, sizes and colliders as ever; only the look changes. Species follow altitude, picked by a hash of
+      // the position so it never touches the random stream. Low ground gets oak and birch, the hills stay pine.
+      const all = mats(treePts, 0.8, 0.9, 0.08), kinds = { pine: [], oak: [], birch: [] }, fit = new THREE.Matrix4();
+      const pineId = this.armoury.has('pine-smith') ? 'pine-smith' : 'pine';
+      treePts.forEach((pt, i) => {
+        const r = Math.abs(Math.sin(pt.x * 12.9898 + pt.z * 78.233) * 43758.5453) % 1;
+        let kind = 'pine';
+        if (this.armoury.has('oak') && this.armoury.has('birch')) {
+          if (pt.y < wl + 7) kind = r < 0.4 ? 'oak' : r < 0.62 ? 'birch' : 'pine';
+          else if (pt.y < wl + 11 && r < 0.12) kind = 'birch';
+        }
+        // The new trees are taller than the old pine, so they are drawn a little smaller.
+        const f = kind === 'oak' ? 0.78 : kind === 'birch' ? 0.85 : 1;
+        kinds[kind].push(f === 1 ? all[i] : all[i].clone().multiply(fit.makeScale(f, f, f)));
+      });
+      for (const [kind, list] of Object.entries(kinds)) if (list.length) this.addProp(this.armoury.buildInstanced(kind === 'pine' ? pineId : kind, list));
       for (const pt of treePts) this.addCollider(pt.x, pt.z, 0.35 * pt.scale);
     }
     if (rockPts.length) {
       this.addProp(this.armoury.buildInstanced('rock', mats(rockPts, 0.6, 1.1, 0.5)));
       for (const pt of rockPts) this.addCollider(pt.x, pt.z, 0.8 * pt.scale);
     }
+  }
+
+  /**
+   * Ground cover: bushes, grass, ferns, flowers and mushrooms. Each kind has its own random stream, so none of it moves
+   * the trees, rocks, landmarks or pickups. `world.groundCover` (0 to 2) scales the counts; 0 turns it off.
+   * Instanced, no shadows (except bushes) and no colliders: you walk through it.
+   */
+  placeGroundCover() {
+    const w = this.settings.world, k = w.groundCover ?? 1;
+    if (k <= 0) return;
+    const t = this.terrain, wl = w.waterLevel, spawn = this.spawn;
+    const q = new THREE.Quaternion(), e = new THREE.Euler(), sv = new THREE.Vector3(), pv = new THREE.Vector3();
+    const place = (id, seed, count, ok, { smin = 0.8, svar = 0.5, shadow = false, lift = -0.03, around } = {}) => {
+      if (!this.armoury.has(id) || count < 1) return;
+      const rand = mulberry32(w.seed * 31 + seed), mats = [];
+      for (let tries = 0; mats.length < count && tries < count * 25; tries++) {
+        let x, z;
+        if (around) { const c = around[Math.floor(rand() * around.length)], a = rand() * 6.283, d = Math.sqrt(rand()) * c.r; x = c.x + Math.cos(a) * d; z = c.z + Math.sin(a) * d; }
+        else { x = (rand() * 2 - 1) * (t.half - 4); z = (rand() * 2 - 1) * (t.half - 4); }
+        const h = t.heightAt(x, z), up = t.normalAt(x, z).y, jr = rand(), sr = rand(), tr = rand();
+        if (h < wl + 1.1 || up < 0.88 || this.nearSite(x, z, 0.5) || Math.hypot(x - spawn.x, z - spawn.z) < 2.5 || !ok(x, z, h, up)) continue;
+        const sc = smin + sr * svar;
+        e.set((tr - 0.5) * 0.25, jr * Math.PI * 2, (tr - 0.5) * 0.25); q.setFromEuler(e);
+        mats.push(new THREE.Matrix4().compose(pv.set(x, h + lift, z), q, sv.set(sc, sc * (0.9 + tr * 0.3), sc)));
+      }
+      if (!mats.length) return;
+      const group = this.armoury.buildInstanced(id, mats);
+      group.traverse((o) => { if (o.isMesh) { o.castShadow = shadow; o.frustumCulled = true; } });
+      this.addProp(group);
+      return mats;
+    };
+    const lowland = (x, z, h) => h < w.heightScale * 0.5;
+    place('bush', 4201, Math.round(70 * k), lowland, { smin: 0.8, svar: 0.7, shadow: true, lift: -0.05 });
+    place('grass-tuft', 4202, Math.round(900 * k), lowland, { smin: 0.8, svar: 0.9 });
+    place('fern', 4203, Math.round(100 * k), (x, z, h) => h > wl + 2.5 && h < w.heightScale * 0.55, { smin: 0.8, svar: 0.7 });
+    // Wildflowers grow in drifts: pick drift centres first, then scatter within them.
+    const rd = mulberry32(w.seed * 31 + 4204), drifts = [];
+    for (let i = 0; i < Math.round(26 * k) * 4 && drifts.length < Math.round(26 * k); i++) {
+      const x = (rd() * 2 - 1) * (t.half - 12), z = (rd() * 2 - 1) * (t.half - 12), h = t.heightAt(x, z);
+      if (h > wl + 1.5 && h < w.heightScale * 0.4 && t.normalAt(x, z).y > 0.95 && !this.nearSite(x, z, 3)) drifts.push({ x, z, r: 2.6 });
+    }
+    if (drifts.length) place('wildflowers', 4205, Math.round(drifts.length * 6), lowland, { smin: 1.0, svar: 0.7, around: drifts });
+    // Mushrooms huddle at the edge of the woods: near drift-free forest floor.
+    place('mushrooms', 4206, Math.round(40 * k), (x, z, h) => h > wl + 2 && h < w.heightScale * 0.5, { smin: 0.9, svar: 0.8, lift: -0.02 });
   }
 
   addProp(obj) {

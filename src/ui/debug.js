@@ -32,6 +32,7 @@ export function buildDebugPanel({ settings, onRegenerate, onTimeOfDay, onFog, on
   w.add(settings.world, 'waterLevel', 0, 8, 0.1).name('Water level');
   w.add(settings.world, 'treeDensity', 0, 2, 0.05).name('Tree density');
   w.add(settings.world, 'rockDensity', 0, 2, 0.05).name('Rock density');
+  w.add(settings.world, 'groundCover', 0, 2, 0.05).name('Grass, flowers, ferns');
   w.add({ regenerate: onRegenerate }, 'regenerate').name('Regenerate island');
 
   const inv = gui.addFolder('Inventory');

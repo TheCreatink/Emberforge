@@ -87,9 +87,13 @@ Order of operations for each copy: mirror, then repeat step, then the part's own
 "planks": { "type": "planks", "tile": [1.0, 1.0], "seed": 5, "boards": 4, "vary": 0.02 }
 ```
 
-Types: `plaster`, `planks`, `grain`, `stone`, `shingle`, `moss`, `metal`, `noise`. `tile` is metres per repeat, so a stone block is the same size on a small step and a big wall. `seed` changes the picture. The texture is near white, so the part's `color` supplies the hue. `pixel: true` keeps the pixels crisp. Textures are painted the first time a model uses them and shared after that. Texture coordinates come from projecting each face along the axis it faces, in the part's own space, so they continue around a cut opening instead of breaking at it.
+Types: `plaster`, `planks`, `grain`, `stone`, `shingle`, `moss`, `metal`, `bark`, `birch`, `foliage`, `needles`, `noise`. `tile` is metres per repeat, so a stone block is the same size on a small step and a big wall. `seed` changes the picture. The texture is near white, so the part's `color` supplies the hue. `pixel: true` keeps the pixels crisp. Textures are painted the first time a model uses them and shared after that. Texture coordinates come from projecting each face along the axis it faces, in the part's own space, so they continue around a cut opening instead of breaking at it.
 
 Solid parts are merged into one mesh per material, so a textured model costs a handful of draw calls.
+
+## Plants and instancing
+
+Plants are Blacksmith models too (`pine-smith`, `oak`, `birch`, `bush`, `wildflowers`, `fern`, `mushrooms`, `grass-tuft`). The world draws them in hundreds with `Armoury.buildInstanced`, one instanced mesh per material, so their triangle budgets matter: roughly 450 for a tree, 300 for a fern or flower drift, 80 for a grass tuft. Leaves are `icosahedron` clumps with `jitter` and `vary` and the `foliage` material; trunks are `lathe` solids with `bark`.
 
 ## What the validator checks
 

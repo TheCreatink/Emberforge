@@ -57,6 +57,7 @@ Useful URL options:
 ## What is in 0.4
 
 - **Blacksmith** (new): a stronger model builder for hero pieces, on top of the same format. Procedural textures (plaster, planks, stone, shingles, grain, moss, metal) from `grimoire/materials.json`, bevelled boxes, spun and extruded shapes, real door and window openings (`cuts`), hand-made wobble, mud at the base. `cottage-smith` is the first model: a timber-framed cottage with recessed windows, shutters, flower boxes, a lantern and a woodpile. The Bench stays for fast blockouts. See `docs/MODEL-FORMAT.md`.
+- **Plants** (new): pine, oak and birch (species by altitude), berry bushes, wildflower drifts, ferns, mushrooms and grass tufts, all Blacksmith models with bark, foliage and needle textures. Trees keep their old positions. `Grass, flowers, ferns` in the tuning panel (Tab) scales the ground cover; 0 turns it off. It is about 4 times heavier per frame than the old trees, so lower it if the game stutters.
 
 ## What was in 0.3
 
