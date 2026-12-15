@@ -7,6 +7,7 @@
 | Play the game | https://thecreatink.github.io/Emberforge/ |
 | Forge Bench (model viewer and editor) | https://thecreatink.github.io/Emberforge/forge.html |
 | Bench: the solarpunk ruin | https://thecreatink.github.io/Emberforge/forge.html?model=solarpunk-ruin |
+| Bard's Stage (hear every sound) | https://thecreatink.github.io/Emberforge/bard.html |
 | Repository | https://github.com/TheCreatink/Emberforge |
 
 These pages go live when the work is merged to `main`. Add a row here whenever a new page or tool gets its own address.
@@ -52,11 +53,13 @@ Useful URL options:
 | Q / R | Rotate the view (top-down only) |
 | Mouse wheel | Zoom (third person and top-down) |
 | Tab | Open or close the tuning panel |
-| Esc | Release the mouse |
+| Esc | Pause and settings (the Hearth) |
 
 ## What is in 0.5 (kit systems)
 
-- **Pause and settings menu** (new): press **Esc** (or lose focus) to pause. The world freezes. Mouse sensitivity, field of view, head bob, volume, invert look and a frame-rate counter are kept in your browser (`emberforge.prefs`), apart from the saved game, so erasing progress keeps your options. Defaults come from `grimoire/settings.json`; the controls list lives in `src/ui/keys.js`. The volume slider is stored and applied to `settings.audio.master`, ready for the sound system (it does nothing yet). `?pause` opens the menu on load (for tests).
+- **The Hearth** (new): the pause and settings menu: press **Esc** (or lose focus) to pause. The world freezes. Mouse sensitivity, field of view, head bob, volume, invert look and a frame-rate counter are kept in your browser (`emberforge.prefs`), apart from the saved game, so erasing progress keeps your options. Defaults come from `grimoire/settings.json`; the controls list lives in `src/ui/keys.js`. The volume slider is stored and applied to `settings.audio.master`, ready for the sound system (it does nothing yet). `?pause` opens the menu on load (for tests).
+
+- **The Bard** (new): sound, made in the browser from `grimoire/songbook.json` with no audio files. Footsteps that change with the ground (grass, sand, rock, snow, wood, shallows, swimming), jump and landing, pick-up, crafting, menu and ability sounds, wind, sea and birdsong that follow where you are, and a shrine hum, campfire crackle and standing-stone hum that you hear in 3D as you walk up to them. **Bard's Stage** (`bard.html`) plays every sound and measures it. Format: `docs/SOUND.md`.
 
 ## What was in 0.4
 

@@ -10,6 +10,8 @@ This repository is a browser-based kit for building small 3D first-person explor
 - **Burned out**: an idea that did not work. That is allowed.
 - **Grimoire**: the folder of data definitions (`grimoire/`).
 - **Armoury**: the library of approved models (`grimoire/armoury/`).
+- **Bench** and **Blacksmith**: the quick-blockout and the detailed model builders.
+- **Hearth**: the pause and settings menu. **Bard**: sound. **Scribe**: notes and dialogue (to come). **Artificer**: switches, doors and puzzles (to come).
 
 ## Rules of the house
 
@@ -69,6 +71,10 @@ Format: `docs/INVENTORY.md`. Items, recipes and abilities are data in `grimoire/
 ## Menus and options
 
 The pause menu (`src/ui/pause.js`) opens whenever the mouse is released after play has started. Player options live in `src/core/prefs.js` (pure functions, tested in `tools/test-game.mjs`), never in the game save. To add an option, add it to `defaultPrefs`, `sanitizePrefs` and `applyPrefs`, and to the menu's lists. A new key binding goes in `src/ui/keys.js`, which feeds both the start card and the pause menu. Menu code can be tested headless without pointer lock: it only needs `?autostart` and the Esc key.
+
+## Sound (the Bard)
+
+Format: `docs/SOUND.md`. Sounds are data in `grimoire/songbook.json`; the code is `src/bard/`. A new sound needs an entry in `sounds` and, if the game should play it by itself, an entry in `surfaces`, `events`, `ambience` or `emitters`. Every ability needs an `ability-<id>` sound. Run `node tools/test-bard.mjs` and `node tools/check-sounds.mjs` after any change. **You cannot hear.** Say plainly that levels and shapes were measured and not listened to, and point the director to `bard.html` to judge. Balance sounds by the peak the Stage shows (about -14 dB for footsteps, quieter for ambience), not by guessing.
 
 ## Links
 
