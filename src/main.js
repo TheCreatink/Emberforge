@@ -10,6 +10,8 @@ import { buildDebugPanel } from './ui/debug.js';
 import { Game } from './game/game.js';
 import { GameUi } from './ui/gameui.js';
 import { ScanLayer } from './ui/scan.js';
+import { PauseMenu } from './ui/pause.js';
+import { defaultPrefs, loadPrefs, savePrefs, applyPrefs } from './core/prefs.js';
 
 const params = new URLSearchParams(location.search);
 const autostart = params.has('autostart'); // skips the click-to-play overlay (testing, screenshots)
@@ -39,6 +41,12 @@ async function boot() {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
 
+  // Options from the pause menu are kept in the browser and override the grimoire's defaults.
+  let storage = null; try { storage = localStorage; } catch { /* private mode */ }
+  const prefDefaults = defaultPrefs(settings);
+  const prefs = loadPrefs(storage, prefDefaults);
+  applyPrefs(prefs, settings);
+
   const camera = new THREE.PerspectiveCamera(settings.camera.fov, 1, 0.1, 700);
   const input = new Input(canvas);
   const hud = new Hud(document.getElementById('hud'));
@@ -51,7 +59,6 @@ async function boot() {
   hud.setMode(settings.camera.mode);
 
   // Inventory, abilities and the wheel. Progress saves to this browser (add ?fresh to ignore it).
-  let storage = null; try { storage = localStorage; } catch { /* private mode */ }
   const game = new Game({ items: itemDefs, recipes: recipeDefs, abilities: abilityDefs, settings, storage });
   if (!params.has('fresh')) game.load();
   const ui = new GameUi(document.getElementById('hud'), game, palette, { onChange: (m) => m && hud.toast(m) });
@@ -67,7 +74,8 @@ async function boot() {
   setInterval(save, 8000);
   addEventListener('pagehide', save);
 
-  let panelOpen = false, invOpen = false, statsOn = params.has('stats');
+  let panelOpen = false, invOpen = false, statsOn = params.has('stats') || prefs.showFps;
+  let started = autostart, paused = false; // started: the mouse has been captured once, so releasing it means pause
   const panel = buildDebugPanel({
     settings,
     onRegenerate: () => { world.generate(); restoreWorld(); player.respawn(world); hud.toast('A new island rises'); },
@@ -87,6 +95,29 @@ async function boot() {
     hud.showOverlay(!open && !input.locked && !autostart);
   }
 
+  // Pause and settings. It opens whenever the mouse is released in play, and freezes the world while open.
+  const pause = new PauseMenu(document.getElementById('hud'), {
+    prefs,
+    onChange: (k) => { applyPrefs(prefs, settings); savePrefs(storage, prefs); if (k === 'showFps') { statsOn = prefs.showFps; if (!statsOn) hud.setStats(''); } },
+    onResetSettings: () => { Object.assign(prefs, prefDefaults); applyPrefs(prefs, settings); savePrefs(storage, prefs); statsOn = prefs.showFps; if (!statsOn) hud.setStats(''); },
+    onResume: () => setPause(false),
+    onResetSave: () => { noSave = true; game.reset(); location.reload(); },
+  });
+  function setPause(open) {
+    if (open === paused) return;
+    paused = open;
+    input.enabled = !open;
+    if (open) { hud.showOverlay(false); pause.show(); save(); return; }
+    pause.hide();
+    input.enabled = true;
+    if (!autostart) {
+      input.lock();
+      // The browser may refuse to re-capture the mouse right after Esc; then fall back to the click-to-play card.
+      setTimeout(() => { if (!input.locked && !paused && !panelOpen && !invOpen) hud.showOverlay(true); }, 400);
+    }
+  }
+  if (params.has('pause')) setPause(true); // testing: open the menu without pointer lock
+
   function setInventory(open) {
     if (open === invOpen || (open && panelOpen)) return;
     invOpen = open;
@@ -96,13 +127,19 @@ async function boot() {
     if (open) { input.unlock(); hud.showOverlay(false); } else { if (!autostart) input.lock(); save(); }
   }
   addEventListener('keydown', (e) => {
+    if (paused) { if (e.code === 'Escape' && !e.repeat) setPause(false); return; }
     if (e.code === 'Tab') { e.preventDefault(); if (!invOpen) setPanel(!panelOpen); }
     else if (e.code === 'KeyI' && !e.repeat && !panelOpen) setInventory(!invOpen);
     else if (e.code === 'Escape' && invOpen) setInventory(false);
+    else if (e.code === 'Escape' && !e.repeat && !panelOpen && !input.locked && started) setPause(true);
   });
   hud.overlay.addEventListener('click', () => { input.lock(); if (!autostart) hud.showOverlay(false); });
-  canvas.addEventListener('click', () => { if (!input.locked && !panelOpen && !invOpen) input.lock(); });
-  input.onLockChange = (locked) => { if (!panelOpen && !invOpen) hud.showOverlay(!locked && !autostart); };
+  canvas.addEventListener('click', () => { if (!input.locked && !panelOpen && !invOpen && !paused) input.lock(); });
+  input.onLockChange = (locked) => {
+    if (locked) { started = true; hud.showOverlay(false); if (paused) setPause(false); return; }
+    if (panelOpen || invOpen || paused) return;
+    if (started && !autostart) setPause(true); else hud.showOverlay(!autostart);
+  };
   if (autostart) hud.showOverlay(false);
 
   function resize() {
@@ -155,7 +192,7 @@ async function boot() {
 
   let last = performance.now(), time = 0, frames = 0, fpsClock = 0, fps = 0;
   function frame(now) {
-    const dt = Math.min((now - last) / 1000, 0.1);
+    const real = Math.min((now - last) / 1000, 0.1), dt = paused ? 0 : real;
     last = now;
     game.update(dt);                       // cooldowns and effect timers run on real time
     const wdt = dt * game.timeScale();     // slow time and the open wheel slow the world
@@ -192,7 +229,7 @@ async function boot() {
     renderer.render(world.scene, camera);
     input.endFrame();
 
-    frames++; fpsClock += dt;
+    frames++; fpsClock += real;
     if (fpsClock >= 0.5) {
       fps = Math.round(frames / fpsClock); frames = 0; fpsClock = 0;
       if (statsOn) hud.setStats(`${fps} fps\n${renderer.info.render.triangles.toLocaleString()} triangles\n${renderer.info.render.calls} draw calls\nx ${player.pos.x.toFixed(1)}  y ${player.pos.y.toFixed(1)}  z ${player.pos.z.toFixed(1)}`);

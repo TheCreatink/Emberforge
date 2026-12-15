@@ -1,3 +1,5 @@
+import { keysTableHTML } from './keys.js';
+
 // Minimal HUD: crosshair, stamina bar, interaction prompt, toast, click-to-play overlay.
 export class Hud {
   constructor(root) {
@@ -11,19 +13,7 @@ export class Hud {
           <h1>Emberforge</h1>
           <p class="tag">Kindle a spark. See if it burns.</p>
           <p class="go">Click to play</p>
-          <table class="keys">
-            <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td>Move</td></tr>
-            <tr><td><kbd>Shift</kbd></td><td>Sprint (uses stamina)</td></tr>
-            <tr><td><kbd>Space</kbd></td><td>Jump</td></tr>
-            <tr><td><kbd>E</kbd></td><td>Interact</td></tr>
-            <tr><td><kbd>Click</kbd></td><td>Use the selected slot</td></tr>
-            <tr><td><kbd>F</kbd> hold</td><td>Open the wheel, release to pick</td></tr>
-            <tr><td><kbd>1</kbd>-<kbd>8</kbd></td><td>Pick a slot (or scroll)</td></tr>
-            <tr><td><kbd>I</kbd></td><td>Pack, crafting, wheel setup</td></tr>
-            <tr><td><kbd>V</kbd></td><td>Change camera</td></tr>
-            <tr><td><kbd>Tab</kbd></td><td>Tuning panel</td></tr>
-            <tr><td><kbd>Esc</kbd></td><td>Release mouse</td></tr>
-          </table>
+          ${keysTableHTML()}
         </div>
       </div>
       <div id="stats"></div>`;

@@ -48,7 +48,7 @@ export class Player {
     } else if (input.locked) {
       const k = 0.0022 * P.mouseSensitivity;
       this.yaw -= input.mouseDX * k;
-      this.pitch = clamp(this.pitch - input.mouseDY * k, -1.45, 1.45);
+      this.pitch = clamp(this.pitch - input.mouseDY * k * (P.invertY ? -1 : 1), -1.45, 1.45);
     }
 
     // Wish direction (camera relative)
