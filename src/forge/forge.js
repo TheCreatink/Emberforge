@@ -100,11 +100,11 @@ function mirrorVariants(spec) {
  * so the bench can still show whatever did build.
  */
 export function flattenModel(def, palette, resolve = () => undefined) {
-  const leaves = [], issues = [], colliders = [], lights = [];
+  const leaves = [], issues = [], colliders = [], lights = [], floors = [];
   const note = (level, path, msg) => issues.push({ level, path, msg });
   if (!def || !Array.isArray(def.parts)) {
     note('error', 'model', 'The model needs a "parts" list.');
-    return { leaves, issues, stats: measure(leaves, def, issues), colliders, lights };
+    return { leaves, issues, stats: measure(leaves, def, issues), colliders, lights, floors };
   }
 
   // Collision circles and lights travel with the model, so a scene built from other models gets theirs too.
@@ -114,6 +114,12 @@ export function flattenModel(def, palette, resolve = () => undefined) {
       if (!isVec(c?.pos, 2) || !isNum(c.radius)) { note('warn', 'colliders', 'Each collider needs "pos": [x, z] and "radius".'); continue; }
       const p = new THREE.Vector3(c.pos[0], 0, c.pos[1]).applyMatrix4(M);
       colliders.push({ x: p.x, z: p.z, r: c.radius * k });
+    }
+    // Walkable surfaces: flat floors, or ramps (y at the -z end, y1 at the +z end). Y rotation and uniform scale only.
+    for (const f of d.floors ?? []) {
+      if (!isVec(f?.pos, 2) || !isVec(f.size, 2) || !isNum(f.y)) { note('warn', 'floors', 'Each floor needs "pos": [x, z], "size": [width, depth] and "y".'); continue; }
+      const p0 = new THREE.Vector3(f.pos[0], f.y, f.pos[1]).applyMatrix4(M), p1 = new THREE.Vector3(f.pos[0], f.y1 ?? f.y, f.pos[1]).applyMatrix4(M), e = M.elements;
+      floors.push({ x: p0.x, z: p0.z, rot: Math.atan2(e[8], e[0]), hw: (f.size[0] * k) / 2, hd: (f.size[1] * k) / 2, y0: p0.y, y1: p1.y });
     }
     for (const l of d.lights ?? []) {
       if (!isVec(l?.pos, 3)) { note('warn', 'lights', 'Each light needs "pos": [x, y, z].'); continue; }
@@ -187,7 +193,7 @@ export function flattenModel(def, palette, resolve = () => undefined) {
   };
 
   walk(def.parts, new THREE.Matrix4(), '', 0, {}, [def.name ?? '']);
-  return { leaves, issues, stats: measure(leaves, def, issues), colliders, lights };
+  return { leaves, issues, stats: measure(leaves, def, issues), colliders, lights, floors };
 }
 
 /**
@@ -324,7 +330,7 @@ const glowMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
 
 /** Build a Group from a model definition. Solid and glowing parts become two merged meshes. */
 export function buildModel(def, palette, resolve) {
-  const { leaves, issues, stats, colliders, lights } = flattenModel(def, palette, resolve);
+  const { leaves, issues, stats, colliders, lights, floors } = flattenModel(def, palette, resolve);
   const group = new THREE.Group();
   group.name = def?.name ?? 'model';
   const solidGeo = merge(leaves.filter((l) => !l.emissive).map((l) => l.geo));
@@ -338,7 +344,7 @@ export function buildModel(def, palette, resolve) {
   const glowGeo = merge(leaves.filter((l) => l.emissive).map((l) => l.geo));
   if (glowGeo) { const glow = new THREE.Mesh(glowGeo, glowMaterial); glow.name = group.name + ' glow'; group.add(glow); }
   for (const l of leaves) l.geo.dispose();
-  group.userData = { def, issues, stats, colliders, lights };
+  group.userData = { def, issues, stats, colliders, lights, floors };
   return group;
 }
 

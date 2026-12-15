@@ -45,7 +45,15 @@ Rules that came from mistakes:
 
 ## Putting a model in the game
 
-`World.placeModel(id, x, z, rotY)` places any armoury model, with its colliders and lights. `World.placeHamlet()` is the worked example: it finds flat ground, levels a terrain zone (`Terrain.addFlatZone`), places the model, clears trees and rocks around it, and registers an interaction point.
+`World.placeModel(id, x, z, rotY, y)` places any armoury model, with its colliders, lights and walkable floors. Sites are level ground reserved before the terrain is built: `World.addSite(id, rand, {r, fall, minD, maxD})` finds one and flattens it, and trees and rocks keep out of it (`nearSite`). `placeHamlet()` and `placeRuin()` are the worked examples. Give a new site its own random stream (as the ruin does) so it never moves existing landmarks.
+
+The player stands on `World.groundAt(x, z, fromY)`: terrain, or a model's `floors` (see `docs/MODEL-FORMAT.md`). Anything with stairs or an upper level needs `floors`.
+
+**Test a placed model by playing it**, not only by looking at it. Headless Playwright can teleport the player (`window.emberforge.player.pos`, `.yaw`), hold a key and read positions. The ruin's stairs looked fine on every contact sheet and were still unreachable: a wall stub blocked the foot of the stairs. Check that stairs can be climbed, walls stop the player, and the player cannot walk through doorways that are too narrow.
+
+## Links
+
+Whenever a new page or tool gets its own URL, add it to the **Links** table at the top of `README.md` in the same change.
 
 ## Layout
 
