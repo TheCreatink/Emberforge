@@ -32,7 +32,8 @@
     "treeDensity": 0.8,
     "rockDensity": 1.0,
     "fogDensity": 0.0075,
-    "timeOfDay": 0.46
+    "timeOfDay": 0.46,
+    "groundCover": 1.0
   },
   "inventory": {
     "_about": "limitStyle: slots (grid, one stack per slot), weight (carry weight), pouches (a few slots per item type). wheelMode: wheel (hold F) or hotbar (keys 1-8).",
