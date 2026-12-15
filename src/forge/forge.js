@@ -1,6 +1,8 @@
 // The Forge: turns primitive-model JSON (see docs/MODEL-FORMAT.md) into flat-shaded meshes,
 // and checks models for mistakes (unknown shapes, bad colours, floating parts).
 import * as THREE from '../../vendor/three.module.js';
+import { makeChamfer, makeCutBox, makeLathe, makeExtrude, jitter, assignUV, varyColors, hashString, hash3 } from './smith.js';
+import { makeTexture } from './textures.js';
 
 // ---------------------------------------------------------------- shapes
 
@@ -30,9 +32,12 @@ function makeWedge(w, h, d) {
   return g;
 }
 
-/** Every shape the forge knows. `min` is how many numbers `size` needs; `size` is documented in docs/MODEL-FORMAT.md. */
+/** Every shape the forge knows. `min` is how many numbers `size` needs; `need` names an extra field the part must have. See docs/MODEL-FORMAT.md. */
 export const SHAPES = {
-  box: { min: 3, make: (s) => new THREE.BoxGeometry(s[0], s[1], s[2]) },
+  box: { min: 3, make: (s, p) => (p?.cuts?.length ? makeCutBox(s[0], s[1], s[2], p.cuts) : new THREE.BoxGeometry(s[0], s[1], s[2], s[3] ?? 1, s[4] ?? 1, s[5] ?? 1)) },
+  chamfer: { min: 3, make: (s) => makeChamfer(s[0], s[1], s[2], s[3] ?? 0.04) },
+  lathe: { min: 0, need: 'profile', make: (s, p) => makeLathe(p.profile, s[0] ?? 8) },
+  extrude: { min: 1, need: 'outline', make: (s, p) => makeExtrude(p.outline, s[0], s[1] ?? 0) },
   sphere: { min: 1, make: (s) => new THREE.SphereGeometry(s[0], s[1] ?? 8, s[2] ?? 6) },
   cylinder: { min: 3, make: (s) => new THREE.CylinderGeometry(s[0], s[1], s[2], s[3] ?? 8) },
   cone: { min: 2, make: (s) => new THREE.ConeGeometry(s[0], s[1], s[2] ?? 8) },
@@ -54,21 +59,25 @@ export function resolveColor(value, palette) {
 // ---------------------------------------------------------------- baking
 
 function flipWinding(geo) {
-  const p = geo.attributes.position.array;
-  for (let i = 0; i < p.length; i += 9) for (let k = 0; k < 3; k++) { const t = p[i + 3 + k]; p[i + 3 + k] = p[i + 6 + k]; p[i + 6 + k] = t; }
+  // Swap the 2nd and 3rd vertex of every triangle in every attribute, so colours and texture coordinates stay with their corners.
+  for (const attr of Object.values(geo.attributes)) {
+    const a = attr.array, n = attr.itemSize;
+    for (let i = 0; i < a.length; i += n * 3) for (let k = 0; k < n; k++) { const t = a[i + n + k]; a[i + n + k] = a[i + 2 * n + k]; a[i + 2 * n + k] = t; }
+  }
 }
 
-function bakeLeaf(part, matrix, color) {
-  let geo = SHAPES[part.shape].make(part.size);
+function bakeLeaf(part, matrix, color, matDef, id) {
+  let geo = SHAPES[part.shape].make(part.size ?? [], part);
   if (geo.index) geo = geo.toNonIndexed();
   geo.deleteAttribute('uv');
   geo.deleteAttribute('normal');
+  const salt = hashString(id), sc = Array.isArray(part.scale) ? part.scale : [part.scale ?? 1, part.scale ?? 1, part.scale ?? 1];
+  // Texture coordinates in the part's own space, offset per part so repeated parts do not all match.
+  assignUV(geo, sc, matDef?.tile ?? [1, 1], [hash3(salt, 1, 2), hash3(salt, 3, 4)], !!part.texRot);
+  if (part.jitter) jitter(geo, part.jitter, salt);
+  varyColors(geo, color, part.vary ?? matDef?.vary ?? 0, salt);
   geo.applyMatrix4(matrix);
   if (matrix.determinant() < 0) flipWinding(geo); // a mirrored part would otherwise render inside out
-  const n = geo.attributes.position.count;
-  const colors = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) color.toArray(colors, i * 3);
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals(); // non-indexed, so the normals are flat
   geo.computeBoundingBox();
   return geo;
@@ -99,7 +108,7 @@ function mirrorVariants(spec) {
  * Returns { leaves, issues, stats }. Never throws on bad data: problems go in `issues`
  * so the bench can still show whatever did build.
  */
-export function flattenModel(def, palette, resolve = () => undefined) {
+export function flattenModel(def, palette, resolve = () => undefined, materials) {
   const leaves = [], issues = [], colliders = [], lights = [], floors = [];
   const note = (level, path, msg) => issues.push({ level, path, msg });
   if (!def || !Array.isArray(def.parts)) {
@@ -140,10 +149,19 @@ export function flattenModel(def, palette, resolve = () => undefined) {
 
       const color = part.color ?? inherit.color;
       const emissive = part.emissive ?? inherit.emissive;
+      const matName = part.mat ?? inherit.mat;
+      if (matName !== undefined && materials && !(matName in materials)) return note('error', id, `Unknown material "${matName}". Known: ${Object.keys(materials).filter((k) => !k.startsWith('_')).join(', ') || 'none'}.`);
       if (part.shape !== undefined) {
         const shape = SHAPES[part.shape];
         if (!shape) return note('error', id, `Unknown shape "${part.shape}". Use one of: ${Object.keys(SHAPES).join(', ')}.`);
-        if (!Array.isArray(part.size) || part.size.length < shape.min || !part.size.every(isNum)) return note('error', id, `"${part.shape}" needs "size" with at least ${shape.min} numbers.`);
+        if (shape.min > 0 && (!Array.isArray(part.size) || part.size.length < shape.min || !part.size.every(isNum))) return note('error', id, `"${part.shape}" needs "size" with at least ${shape.min} numbers.`);
+        if (shape.min === 0 && part.size !== undefined && !(Array.isArray(part.size) && part.size.every(isNum))) return note('error', id, '"size" must be a list of numbers.');
+        if (shape.need && !(Array.isArray(part[shape.need]) && part[shape.need].length >= 3 && part[shape.need].every((q) => isVec(q, 2)))) return note('error', id, `"${part.shape}" needs "${shape.need}": a list of at least three [x, y] points.`);
+        if (part.cuts !== undefined) {
+          if (part.shape !== 'box') return note('error', id, '"cuts" only works on a box.');
+          if (!Array.isArray(part.cuts) || part.cuts.some((c) => !isVec(c?.pos, 3) || !isVec(c?.size, 3))) return note('error', id, 'Each cut needs "pos": [x, y, z] and "size": [w, h, d], in the box\'s own space.');
+        }
+        for (const k of ['jitter', 'vary']) if (part[k] !== undefined && !(isNum(part[k]) && part[k] >= 0)) return note('error', id, `"${k}" must be a number of 0 or more.`);
         if (part.shape === 'box' && part.size.some((v) => v <= 0)) note('warn', id, 'A box dimension is zero or negative.');
         if (color === undefined) note('warn', id, 'No colour set; using light grey.');
       }
@@ -174,18 +192,18 @@ export function flattenModel(def, palette, resolve = () => undefined) {
           const world = parentM.clone().multiply(V);
           const suffix = (repeat.count > 1 ? `#${i + 1}` : '') + (signs.some((s) => s < 0) ? `(${signs.map((s, a) => (s < 0 ? 'xyz'[a] : '')).join('')})` : '');
           if (part.shape !== undefined) {
-            const geo = bakeLeaf(part, world, resolveColor(color ?? '#cccccc', palette));
-            leaves.push({ id: id + suffix, geo, box: geo.boundingBox.clone(), emissive: !!emissive });
+            const geo = bakeLeaf(part, world, resolveColor(color ?? '#cccccc', palette), matName && materials ? materials[matName] : undefined, id + suffix);
+            leaves.push({ id: id + suffix, geo, box: geo.boundingBox.clone(), emissive: !!emissive, mat: matName });
           } else if (part.children !== undefined) {
             if (!Array.isArray(part.children)) return note('error', id, '"children" must be a list of parts.');
             if (depth > 8) return note('error', id, 'Groups are nested too deeply.');
-            walk(part.children, world, id + suffix + '/', depth + 1, { color, emissive }, stack);
+            walk(part.children, world, id + suffix + '/', depth + 1, { color, emissive, mat: matName }, stack);
           } else {
             const sub = resolve(part.use);
             if (!sub) return note('error', id, `No model called "${part.use}" in the armoury.`);
             if (stack.includes(part.use) || depth > 8) return note('error', id, `"${part.use}" ends up including itself.`);
             addExtras(sub, world);
-            walk(sub.parts ?? [], world, id + suffix + '/', depth + 1, { color, emissive }, [...stack, part.use]);
+            walk(sub.parts ?? [], world, id + suffix + '/', depth + 1, { color, emissive, mat: matName }, [...stack, part.use]);
           }
         }
       }
@@ -193,7 +211,9 @@ export function flattenModel(def, palette, resolve = () => undefined) {
   };
 
   walk(def.parts, new THREE.Matrix4(), '', 0, {}, [def.name ?? '']);
-  return { leaves, issues, stats: measure(leaves, def, issues), colliders, lights, floors };
+  const stats = measure(leaves, def, issues);
+  if (def.grime) applyGrime(leaves, def.grime, issues);
+  return { leaves, issues, stats, colliders, lights, floors };
 }
 
 /**
@@ -253,6 +273,19 @@ export function findCoplanar(leaves, tol = 0.002, minArea = 1e-4) {
   return [...found].map(([k, area]) => { const [x, y] = k.split(':').map(Number); return { a: leaves[x].id, b: leaves[y].id, area }; }).sort((p, q) => q.area - p.area);
 }
 
+/** Darken the lowest part of the model, as if mud and damp have crept up it: { height, amount }. */
+function applyGrime(leaves, g, issues) {
+  if (!isNum(g?.height) || g.height <= 0 || !isNum(g.amount)) return issues.push({ level: 'warn', path: 'grime', msg: '"grime" needs "height" (metres) and "amount" (0 to 1).' });
+  for (const l of leaves) {
+    if (l.emissive) continue;
+    const p = l.geo.attributes.position.array, c = l.geo.attributes.color.array;
+    for (let i = 0; i < p.length / 3; i++) {
+      const t = Math.max(0, 1 - p[i * 3 + 1] / g.height), f = 1 - g.amount * t * t * (3 - 2 * t);
+      c[i * 3] *= f; c[i * 3 + 1] *= f; c[i * 3 + 2] *= f;
+    }
+  }
+}
+
 /** Bounds, triangle count and a connectedness check, with advice added to `issues`. */
 function measure(leaves, def, issues) {
   const box = new THREE.Box3();
@@ -292,12 +325,13 @@ function measure(leaves, def, issues) {
     const show = zf.slice(0, 3).map((z) => `${z.a} and ${z.b}`).join('; ');
     issues.push({ level: 'warn', path: 'model', msg: `${zf.length} pair${zf.length > 1 ? 's' : ''} of parts share a flat face and will flicker (z-fighting): ${show}${zf.length > 3 ? '; and more' : ''}. Move one of each pair by about 1 cm.` });
   }
-  if (triangles > 3000 && !isScene) issues.push({ level: 'info', path: 'model', msg: `${triangles} triangles is heavy for a prop; consider fewer segments.` });
+  const budget = isNum(def?.budget) ? def.budget : 3000;
+  if (triangles > budget && !isScene) issues.push({ level: 'info', path: 'model', msg: `${triangles} triangles is over this model's budget of ${budget}${def?.budget ? '' : ' (set "budget" on the model to change it)'}.` });
   return stats;
 }
 
-export function validateModel(def, palette, resolve) {
-  const { issues, stats } = flattenModel(def, palette, resolve);
+export function validateModel(def, palette, resolve, materials) {
+  const { issues, stats } = flattenModel(def, palette, resolve, materials);
   return {
     errors: issues.filter((i) => i.level === 'error'),
     warnings: issues.filter((i) => i.level === 'warn'),
@@ -312,14 +346,15 @@ function merge(geos) {
   if (!geos.length) return null;
   let total = 0;
   for (const g of geos) total += g.attributes.position.count;
-  const out = { position: new Float32Array(total * 3), normal: new Float32Array(total * 3), color: new Float32Array(total * 3) };
+  const sizes = { position: 3, normal: 3, color: 3, uv: 2 };
+  const out = Object.fromEntries(Object.entries(sizes).map(([k, n]) => [k, new Float32Array(total * n)]));
   let o = 0;
   for (const g of geos) {
-    for (const k of Object.keys(out)) out[k].set(g.attributes[k].array, o * 3);
+    for (const [k, n] of Object.entries(sizes)) out[k].set(g.attributes[k].array, o * n);
     o += g.attributes.position.count;
   }
   const merged = new THREE.BufferGeometry();
-  for (const k of Object.keys(out)) merged.setAttribute(k, new THREE.BufferAttribute(out[k], 3));
+  for (const [k, n] of Object.entries(sizes)) merged.setAttribute(k, new THREE.BufferAttribute(out[k], n));
   merged.computeBoundingBox();
   merged.computeBoundingSphere();
   return merged;
@@ -328,15 +363,19 @@ function merge(geos) {
 const solidMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
 const glowMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
 
-/** Build a Group from a model definition. Solid and glowing parts become two merged meshes. */
-export function buildModel(def, palette, resolve) {
-  const { leaves, issues, stats, colliders, lights, floors } = flattenModel(def, palette, resolve);
+/**
+ * Build a Group from a model definition. Glowing parts become one mesh; solid parts become one mesh per material,
+ * so a textured model costs a handful of draw calls. `lib` (optional) supplies textured materials: { material(name) }.
+ */
+export function buildModel(def, palette, resolve, lib) {
+  const { leaves, issues, stats, colliders, lights, floors } = flattenModel(def, palette, resolve, lib && Object.keys(lib.defs).length ? lib.defs : undefined);
   const group = new THREE.Group();
   group.name = def?.name ?? 'model';
-  const solidGeo = merge(leaves.filter((l) => !l.emissive).map((l) => l.geo));
-  if (solidGeo) {
-    const mesh = new THREE.Mesh(solidGeo, solidMaterial);
-    mesh.name = group.name;
+  const byMat = new Map();
+  for (const l of leaves) if (!l.emissive) { const k = l.mat && lib ? l.mat : ''; if (!byMat.has(k)) byMat.set(k, []); byMat.get(k).push(l.geo); }
+  for (const [k, geos] of byMat) {
+    const mesh = new THREE.Mesh(merge(geos), k ? lib.material(k) : solidMaterial);
+    mesh.name = k ? `${group.name} ${k}` : group.name;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     group.add(mesh);
@@ -354,8 +393,23 @@ export class Armoury {
     this.palette = palette;
     this.defs = new Map();
     this.resolve = (id) => this.defs.get(id);
+    // Procedural materials (grimoire/materials.json). Textures are painted the first time a model asks for one.
+    this.materialDefs = {};
+    this.cache = new Map();
+    this.lib = { defs: this.materialDefs, material: (name) => this.material(name) };
+  }
+  material(name) {
+    if (!this.cache.has(name)) {
+      const d = this.materialDefs[name];
+      this.cache.set(name, d ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, map: makeTexture(THREE, d, name) }) : solidMaterial);
+    }
+    return this.cache.get(name);
   }
   async load(base = './grimoire/armoury/') {
+    try {
+      const res = await fetch(base + '../materials.json');
+      if (res.ok) for (const [k, v] of Object.entries(await res.json())) if (!k.startsWith('_')) this.materialDefs[k] = v;
+    } catch { /* no materials file: models just stay flat-coloured */ }
     const index = await (await fetch(base + 'index.json')).json();
     await Promise.all(index.models.map(async (id) => {
       this.defs.set(id, await (await fetch(`${base}${id}.json`)).json());
@@ -370,7 +424,7 @@ export class Armoury {
   build(id) {
     const def = this.defs.get(id);
     if (!def) throw new Error(`Armoury: no model "${id}"`);
-    return buildModel(def, this.palette, this.resolve);
+    return buildModel(def, this.palette, this.resolve, this.lib);
   }
   /** One InstancedMesh per sub-mesh for many copies of a model (used for trees and rocks). */
   buildInstanced(id, matrices) {

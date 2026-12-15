@@ -12,6 +12,8 @@ import { validateModel } from '../src/forge/forge.js';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const armouryDir = path.join(root, 'grimoire', 'armoury');
 const palette = JSON.parse(readFileSync(path.join(root, 'grimoire', 'palette.json'), 'utf8'));
+const materials = existsSync(path.join(root, 'grimoire', 'materials.json'))
+  ? Object.fromEntries(Object.entries(JSON.parse(readFileSync(path.join(root, 'grimoire', 'materials.json'), 'utf8'))).filter(([k]) => !k.startsWith('_'))) : undefined;
 const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith('--')));
 const names = args.filter((a) => !a.startsWith('--'));
@@ -36,7 +38,7 @@ for (const id of targets) {
   let def;
   try { def = load(id); } catch (e) { results.push({ id: base, errors: [{ path: 'file', msg: 'Not valid JSON: ' + e.message }], warnings: [], infos: [], stats: null }); failed = true; continue; }
   if (!def) { results.push({ id: base, errors: [{ path: 'file', msg: 'No such model.' }], warnings: [], infos: [], stats: null }); failed = true; continue; }
-  const r = validateModel(def, palette, resolve);
+  const r = validateModel(def, palette, resolve, materials);
   results.push({ id: base, ...r });
   if (r.errors.length || (flags.has('--strict') && r.warnings.length)) failed = true;
 }

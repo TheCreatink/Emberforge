@@ -116,7 +116,7 @@ async function boot() {
     let def;
     try { def = JSON.parse(text); } catch (e) { showIssues([], jsonErrorText(text, e)); return false; }
     armoury.register(current, def);
-    const group = buildModel(def, palette, armoury.resolve);
+    const group = buildModel(def, palette, armoury.resolve, armoury.lib);
     stage.setModel(group, opts);
     showIssues(group.userData.issues);
     showReadout(group);
