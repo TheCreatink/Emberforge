@@ -134,6 +134,41 @@ const painters = {
       for (const dx of [-n, 0, n]) for (const dy of [-n, 0, n]) { ctx.beginPath(); ctx.moveTo(x + dx, y + dy); ctx.lineTo(x + dx + Math.cos(a) * len, y + dy + Math.sin(a) * len); ctx.stroke(); }
     }
   },
+  /** Meadow: soft patches with short blade flecks. Meant for ground, so it stays calm. */
+  grass(ctx, n, spec, rand) {
+    const k = n / 128, f = fbm(rand, 4, 3), g = fbm(rand, 12, 2), c = spec.contrast ?? 0.16;
+    per(ctx, n, (u, v) => 0.97 - c * Math.max(0, f(u, v) - 0.35) - 0.07 * g(u, v));
+    ctx.lineWidth = Math.max(1, 1.1 * k);
+    for (let i = 0; i < (spec.blades ?? 700) * k * k; i++) {
+      const x = rand() * n, y = rand() * n, len = (2.5 + rand() * 4) * k, lean = (rand() - 0.5) * 0.9, dark = rand() > 0.4;
+      ctx.strokeStyle = grey(dark ? 0.78 + rand() * 0.12 : 1);
+      for (const dx of [-n, 0, n]) for (const dy of [-n, 0, n]) { ctx.beginPath(); ctx.moveTo(x + dx, y + dy); ctx.lineTo(x + dx + lean * len, y + dy - len); ctx.stroke(); }
+    }
+  },
+  /** Fine sand with wind ripples. */
+  sand(ctx, n, spec, rand) {
+    const f = fbm(rand, 4, 3), fine = tileNoise(48, rand), warp = fbm(rand, 3, 2);
+    per(ctx, n, (u, v) => 0.95 - 0.07 * fine(u, v) - 0.08 * f(u, v) + 0.04 * Math.sin((v * 9 + warp(u, v) * 5) * Math.PI * 2) * 0.5);
+  },
+  /** Layered rock: horizontal strata, cracks and speckle. */
+  rockface(ctx, n, spec, rand) {
+    const bands = spec.bands ?? 9, strata = tileNoise(3, rand, bands), f = fbm(rand, 5, 3), speck = tileNoise(64, rand);
+    per(ctx, n, (u, v) => { const b = strata(u, v); return 0.72 + 0.28 * (Math.floor(b * 4) / 4) - 0.1 * f(u, v) - 0.1 * speck(u, v); });
+    const k = n / 128;
+    ctx.strokeStyle = grey(0.4); ctx.lineWidth = Math.max(1, 1.1 * k);
+    for (let i = 0; i < (spec.cracks ?? 7); i++) {
+      let x = rand() * n, y = rand() * n; ctx.beginPath(); ctx.moveTo(x, y);
+      for (let j = 0; j < 5; j++) { x += (rand() - 0.5) * 18 * k; y += (6 + rand() * 12) * k; ctx.lineTo(x, y); }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = grey(0.85); ctx.lineWidth = Math.max(1, k);
+    for (let i = 0; i < 12; i++) { const y = rand() * n, x = rand() * n; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (10 + rand() * 22) * k, y); ctx.stroke(); }
+  },
+  /** Packed snow, barely textured. */
+  snow(ctx, n, spec, rand) {
+    const f = fbm(rand, 5, 3);
+    per(ctx, n, (u, v) => 0.99 - 0.07 * f(u, v));
+  },
   /** Plain fine noise, for anything that just needs some life. */
   noise(ctx, n, spec, rand) {
     const f = fbm(rand, spec.scale ?? 6, 3), c = spec.contrast ?? 0.2;
