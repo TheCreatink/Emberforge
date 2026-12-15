@@ -42,6 +42,8 @@ Rules that came from mistakes:
 - Declare `colliders` for anything the player should not walk through, and `lights` for glowing things.
 - Openings: use `cuts` on a box (Blacksmith) instead of building a doorway from several boxes. Cuts are axis-aligned boxes only.
 - **Bench or Blacksmith?** Bench models (plain primitives, vertex colours) are for blockouts and anything that must be cheap. Blacksmith models (`mat`, `chamfer`, `cuts`, `jitter`, `lathe`, `extrude`) are for hero pieces and for plants. Do not texture everything: a Blacksmith model costs about 10 to 30 times the triangles. Anything drawn in hundreds (trees, grass) needs a tight `budget`, and its effect on the frame must be measured, not guessed: in the plants pass the new trees and ground cover took a spawn-view frame from about 116k to about 487k triangles (software render, shadow pass included). `world.groundCover` scales the small stuff.
+- Rock and stone models use `mat: "rockface"` with a light `color` (about `#b0a898`). The texture darkens whatever colour you give it, so the palette's mid greys come out nearly black.
+- Anything that must keep clear of trees (arch, outcrops) is reserved in `World.keepOut` before `placeNature` runs; a model placed afterwards can end up with a tree inside it (the arch span was blocked by one).
 - Run `node tools/test-forge.mjs` after any change to `src/forge/`.
 - Judge Blacksmith models close up too: place one in the game and screenshot it from first person (the cottage looked right on the contact sheet and the texture bugs only showed on the mirrored half).
 - Say plainly what you did and did not look at. Do not claim a visual check you did not make.

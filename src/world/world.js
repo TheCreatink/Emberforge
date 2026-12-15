@@ -103,7 +103,7 @@ export class World {
 
     const w = this.settings.world;
     this.scene.fog.density = w.fogDensity;
-    this.terrain = new Terrain(w, this.palette);
+    this.terrain = new Terrain(w, this.palette, this.armoury.lib);
     this.terrainGroup = this.terrain.group;
     this.scene.add(this.terrainGroup);
     this.updateTimeOfDay();
@@ -113,13 +113,18 @@ export class World {
     // Building sites: level ground reserved before the terrain is built. Each uses its own random stream,
     // so adding a site never moves the tower, trees or rocks that came before it.
     this.sites = [];
+    this.keepOut = []; // spots reserved for rock formations: trees, rocks and ground cover keep clear
     this.hamletSite = this.addSite('hamlet', rand, { r: 12, fall: 8, minD: 40, maxD: 80 });
     this.ruinSite = this.addSite('ruin', mulberry32(w.seed * 31 + 99), { r: 8.5, fall: 6, minD: 45, maxD: 90 });
+    this.stonesSite = this.addSite('stones', mulberry32(w.seed * 31 + 313), { r: 9, fall: 6, minD: 35, maxD: 95 });
     this.terrain.build();
     this.placeLandmarks(rand);
     this.placeHamlet();
     this.placeRuin();
+    this.planOutcrops();
     this.placeNature(rand);
+    this.placeStones();
+    this.placeOutcrops();
     this.placeGroundCover();
     this.placePickups();
   }
@@ -135,7 +140,7 @@ export class World {
 
   /** True when (x, z) is inside any building site, plus `pad`. Trees and rocks keep out of these. */
   nearSite(x, z, pad = 0) {
-    return this.sites.some((s) => Math.hypot(x - s.x, z - s.z) < s.r + pad);
+    return this.sites.some((s) => Math.hypot(x - s.x, z - s.z) < s.r + pad) || this.keepOut.some((k) => Math.hypot(x - k.x, z - k.z) < k.r + pad);
   }
 
   /** A fairly level, dry spot minD to maxD from the spawn, clear of other sites. Faces the spawn. */
@@ -362,9 +367,60 @@ export class World {
       for (const pt of treePts) this.addCollider(pt.x, pt.z, 0.35 * pt.scale);
     }
     if (rockPts.length) {
-      this.addProp(this.armoury.buildInstanced('rock', mats(rockPts, 0.6, 1.1, 0.5)));
+      // Same positions, sizes and colliders as ever. Boulders come in two shapes, picked by a hash of the position.
+      const all = mats(rockPts, 0.6, 1.1, 0.5), kinds = { a: [], b: [], old: [] }, fit = new THREE.Matrix4();
+      const smith = this.armoury.has('boulder-a') && this.armoury.has('boulder-b');
+      rockPts.forEach((pt, i) => {
+        const r = Math.abs(Math.sin(pt.x * 4.1414 + pt.z * 91.7) * 43758.5453) % 1;
+        if (!smith) kinds.old.push(all[i]);
+        else (r < 0.6 ? kinds.a : kinds.b).push(all[i].clone().multiply(fit.makeScale(0.62, 0.62, 0.62)));
+      });
+      const ids = { a: 'boulder-a', b: 'boulder-b', old: 'rock' };
+      for (const [k, list] of Object.entries(kinds)) if (list.length) this.addProp(this.armoury.buildInstanced(ids[k], list));
       for (const pt of rockPts) this.addCollider(pt.x, pt.z, 0.8 * pt.scale);
     }
+  }
+
+  /** A ring of standing stones round an altar, on its own level site. Own stream, so nothing else moves. */
+  placeStones() {
+    const s = this.stonesSite;
+    if (!s || !this.armoury.has('standing-stone')) return;
+    const rand = mulberry32(this.settings.world.seed * 31 + 314);
+    if (this.armoury.has('altar-stone')) this.placeModel('altar-stone', s.x, s.z, s.rot, s.h);
+    const n = 7;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + (rand() - 0.5) * 0.15, d = 5 + rand() * 0.6;
+      const x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d;
+      // Stones face the centre; the rune side is +z in model space.
+      this.placeModel(i % 3 === 1 && this.armoury.has('standing-stone-b') ? 'standing-stone-b' : 'standing-stone', x, z, Math.atan2(s.x - x, s.z - z), this.terrain.heightAt(x, z) - 0.05);
+    }
+    this.pois.push({ id: 'stones', name: 'Standing stones', pos: new THREE.Vector3(s.x, s.h + 1, s.z), radius: 8, prompt: 'Study the standing stones' });
+  }
+
+  /** Picks the spots for the outcrops and the arch (own streams: seed * 31 + 411 and + 412) and reserves them. */
+  planOutcrops() {
+    this.outcropPlan = null;
+    if (!this.armoury.has('rock-outcrop')) return;
+    const t = this.terrain, w = this.settings.world, wl = w.waterLevel;
+    let arch = null;
+    const ok = (x, z, h, up) => h > wl + 0.8 && up > 0.8 && Math.hypot(x - this.spawn.x, z - this.spawn.z) > 14 && !this.nearSite(x, z, 5) && !(this.towerSpot && Math.hypot(x - this.towerSpot.x, z - this.towerSpot.z) < 12) && !(arch && Math.hypot(x - arch.x, z - arch.z) < 10);
+    if (this.armoury.has('rock-arch')) {
+      arch = t.scatter(1, mulberry32(w.seed * 31 + 412), (x, z, h, up) => ok(x, z, h, up) && up > 0.92 && h > wl + 2)[0] ?? null;
+      if (arch) this.keepOut.push({ x: arch.x, z: arch.z, r: 4.5 });
+    }
+    // Flat-ish ground only, so a slab never hangs in the air on a slope.
+    const rand = mulberry32(w.seed * 31 + 411);
+    const pts = t.scatter(Math.round(16 * w.rockDensity), rand, (x, z, h, up) => ok(x, z, h, up) && up > 0.9);
+    for (const pt of pts) this.keepOut.push({ x: pt.x, z: pt.z, r: 3.2 });
+    this.outcropPlan = { arch, pts, rand };
+  }
+
+  /** Places the planned outcrops and arch. */
+  placeOutcrops() {
+    const plan = this.outcropPlan;
+    if (!plan) return;
+    if (plan.arch) this.placeModel('rock-arch', plan.arch.x, plan.arch.z, plan.rand() * Math.PI * 2, plan.arch.y - 0.1);
+    for (const pt of plan.pts) this.placeModel('rock-outcrop', pt.x, pt.z, plan.rand() * Math.PI * 2, pt.y - 0.3);
   }
 
   /**

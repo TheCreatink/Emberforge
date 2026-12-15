@@ -1,5 +1,5 @@
 {
-  "_about": "Blacksmith materials: procedural textures. A part uses one with \"mat\": \"planks\". The texture is near white; the part's colour tints it. 'tile' is metres per repeat [across, up]. 'vary' adds a random shade per triangle. 'pixel' keeps the pixels crisp. Types: plaster, planks, grain, stone, shingle, moss, metal, bark, birch, foliage, needles, noise.",
+  "_about": "Blacksmith materials: procedural textures. A part uses one with \"mat\": \"planks\". The texture is near white; the part's colour tints it. 'tile' is metres per repeat [across, up]. 'vary' adds a random shade per triangle. 'pixel' keeps the pixels crisp. Types: plaster, planks, grain, stone, shingle, moss, metal, bark, birch, foliage, needles, grass, sand, rockface, snow, noise. The ground-* materials are used by the terrain.",
   "plaster": {
     "type": "plaster",
     "tile": [
@@ -115,5 +115,54 @@
     ],
     "seed": 37,
     "vary": 0.08
+  },
+  "ground-grass": {
+    "type": "grass",
+    "tile": [
+      3.5,
+      3.5
+    ],
+    "seed": 41,
+    "size": 256,
+    "blades": 900
+  },
+  "ground-sand": {
+    "type": "sand",
+    "tile": [
+      3.5,
+      3.5
+    ],
+    "seed": 43,
+    "size": 256
+  },
+  "ground-rock": {
+    "type": "rockface",
+    "tile": [
+      4,
+      4
+    ],
+    "seed": 47,
+    "bands": 10,
+    "cracks": 9,
+    "size": 256
+  },
+  "ground-snow": {
+    "type": "snow",
+    "tile": [
+      6,
+      6
+    ],
+    "seed": 53
+  },
+  "rockface": {
+    "type": "rockface",
+    "tile": [
+      1.6,
+      1.6
+    ],
+    "seed": 59,
+    "bands": 7,
+    "cracks": 6,
+    "vary": 0.05
   }
 }
