@@ -86,7 +86,7 @@ export class Player {
     // Horizontal move with slope limit, per axis so we slide along walls
     const tryMove = (dx, dz) => {
       const nx = this.pos.x + dx, nz = this.pos.z + dz;
-      const h = world.terrain.heightAt(nx, nz);
+      const h = world.groundAt(nx, nz, this.pos.y);
       if (this.onGround && h - this.pos.y > 0.35 + Math.hypot(dx, dz) * 1.4) return false;
       this.pos.x = nx; this.pos.z = nz;
       return true;
@@ -104,7 +104,7 @@ export class Player {
 
     // Vertical move and ground contact
     this.pos.y += this.vel.y * dt;
-    const g = world.terrain.heightAt(this.pos.x, this.pos.z);
+    const g = world.groundAt(this.pos.x, this.pos.z, this.pos.y);
     if (!this.inWater || this.pos.y < g) {
       if (this.pos.y <= g + 0.001) { this.pos.y = g; if (this.vel.y < 0) this.vel.y = 0; this.onGround = true; }
       else if (this.onGround && this.pos.y - g < 0.35 && this.vel.y <= 0) { this.pos.y = g; this.onGround = true; }

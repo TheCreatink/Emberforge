@@ -29,6 +29,7 @@ Look at your work in the **Forge Bench** (`forge.html`) or with `node tools/shee
 | `tags` | Free labels. `"scene"` skips the floating-parts check (for models that are several buildings or props). |
 | `parts` | The list of parts (below). Required. |
 | `colliders` | Circles on the ground, `pos: [x, z]` and `radius`. The game uses them to stop the player. They follow the model when it is placed, rotated or reused through `use`. |
+| `floors` | Walkable surfaces for the game: `{ "pos": [x, z], "size": [width, depth], "y": height, "y1": height }`. A flat floor has only `y`. With `y1` it is a ramp: height `y` at the model's -z end and `y1` at its +z end. Use them for mezzanines, stairs and bridges. Terrain is always walkable, so a ground floor needs none. A floor more than 0.5 m above the player is ignored, so players can walk under it. Rotation about y and uniform scale only. |
 | `lights` | Point lights. `color` is a palette key or hex. `flicker` 0 to 1 varies the intensity. They follow the model like colliders. |
 
 ## Part
@@ -75,6 +76,10 @@ Run `node tools/validate.mjs` (all models) or `node tools/validate.mjs cottage`.
 - **Info**: more than 3000 triangles.
 
 **Z-fighting**: two faces in the same plane flicker against each other. The validator reports the pairs; offset one of each pair by about 1 cm. It ignores overlaps of the same colour (they look identical) and downward faces resting on the ground (never seen).
+
+## Limits of colliders and floors
+
+Colliders are circles on the ground with no height: they block at every level. A collider for something on an upper floor (a planter on a mezzanine) also blocks the ground beneath it. Keep upper-floor props clear of the path, or leave their colliders out. Stairs are modelled as steps for the eye and a ramp for the player, so keep the two in step. Leave walking room at the foot of stairs: players are 0.4 m wide.
 
 ## Not supported yet
 

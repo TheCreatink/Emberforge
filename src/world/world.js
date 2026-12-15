@@ -92,6 +92,7 @@ export class World {
     for (const g of this.propGroups ?? []) this.scene.remove(g);
     this.propGroups = [];
     this.colliders.length = 0;
+    this.floors = [];
     this.pois.length = 0;
     this.animated.length = 0;
     this.grid = new Map();
@@ -105,27 +106,41 @@ export class World {
 
     const rand = mulberry32(w.seed * 31 + 5);
     this.spawn = this.findSpawn();
-    this.hamletSite = this.findHamletSite(rand);
-    if (this.hamletSite) this.terrain.addFlatZone(this.hamletSite.x, this.hamletSite.z, 12, 8, this.hamletSite.h);
+    // Building sites: level ground reserved before the terrain is built. Each uses its own random stream,
+    // so adding a site never moves the tower, trees or rocks that came before it.
+    this.sites = [];
+    this.hamletSite = this.addSite('hamlet', rand, { r: 12, fall: 8, minD: 40, maxD: 80 });
+    this.ruinSite = this.addSite('ruin', mulberry32(w.seed * 31 + 99), { r: 8.5, fall: 6, minD: 45, maxD: 90 });
     this.terrain.build();
     this.placeLandmarks(rand);
     this.placeHamlet();
+    this.placeRuin();
     this.placeNature(rand);
   }
 
-  nearHamlet(x, z, pad = 0) {
-    const s = this.hamletSite;
-    return !!s && Math.hypot(x - s.x, z - s.z) < 12 + pad;
+  addSite(id, rand, o) {
+    const s = this.findSite(rand, o);
+    if (!s) return null;
+    Object.assign(s, { id, r: o.r, fall: o.fall });
+    this.sites.push(s);
+    this.terrain.addFlatZone(s.x, s.z, s.r, s.fall, s.h);
+    return s;
   }
 
-  /** A fairly level, dry spot 40 to 80 units from the spawn, so the hamlet has room and is worth walking to. */
-  findHamletSite(rand) {
-    const t = this.terrain, wl = this.settings.world.waterLevel, R = 12;
+  /** True when (x, z) is inside any building site, plus `pad`. Trees and rocks keep out of these. */
+  nearSite(x, z, pad = 0) {
+    return this.sites.some((s) => Math.hypot(x - s.x, z - s.z) < s.r + pad);
+  }
+
+  /** A fairly level, dry spot minD to maxD from the spawn, clear of other sites. Faces the spawn. */
+  findSite(rand, { r: R, minD, maxD }) {
+    const t = this.terrain, wl = this.settings.world.waterLevel;
     let best = null;
-    for (let tries = 0; tries < 500; tries++) {
-      const a = rand() * Math.PI * 2, r = 40 + rand() * 40;
-      const x = this.spawn.x + Math.cos(a) * r, z = this.spawn.z + Math.sin(a) * r;
+    for (let tries = 0; tries < 600; tries++) {
+      const a = rand() * Math.PI * 2, d = minD + rand() * (maxD - minD);
+      const x = this.spawn.x + Math.cos(a) * d, z = this.spawn.z + Math.sin(a) * d;
       if (Math.hypot(x, z) > this.settings.world.size / 2 - R - 10) continue;
+      if (this.sites.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + o.fall + R + 6)) continue;
       let lo = Infinity, hi = -Infinity, sum = 0, n = 0, ok = true;
       for (const rr of [0, R * 0.5, R])
         for (let k = 0; k < (rr ? 12 : 1) && ok; k++) {
@@ -135,8 +150,24 @@ export class World {
         }
       if (ok && hi - lo < 3.4 && (!best || hi - lo < best.range)) best = { x, z, h: sum / n, range: hi - lo };
     }
-    if (best) best.rot = Math.atan2(this.spawn.x - best.x, this.spawn.z - best.z); // cottage fronts face the spawn
+    if (best) best.rot = Math.atan2(this.spawn.x - best.x, this.spawn.z - best.z);
     return best;
+  }
+
+  /**
+   * Height of the ground to stand on at (x, z). Terrain, or a model's walkable floor or ramp when the
+   * floor is no more than a step (0.5 m) above `fromY`. Floors overhead are ignored, so you can walk under them.
+   */
+  groundAt(x, z, fromY = Infinity) {
+    let g = this.terrain.heightAt(x, z);
+    for (const f of this.floors) {
+      const dx = x - f.x, dz = z - f.z, c = Math.cos(f.rot), s = Math.sin(f.rot);
+      const lx = dx * c - dz * s, lz = dx * s + dz * c;
+      if (Math.abs(lx) > f.hw || Math.abs(lz) > f.hd) continue;
+      const y = f.y0 + (f.y1 - f.y0) * ((lz + f.hd) / (2 * f.hd));
+      if (y > g && y <= fromY + 0.5) g = y;
+    }
+    return g;
   }
 
   /** Place any armoury model. Its colliders and lights (declared in its JSON) come along. */
@@ -154,6 +185,7 @@ export class World {
       const seed = Math.random() * 100;
       this.animated.push((time) => { light.intensity = l.intensity * (1 + (Math.sin(time * 9 + seed) + Math.sin(time * 17.3 + seed)) * 0.5 * l.flicker); });
     }
+    for (const f of obj.userData.floors ?? []) this.floors.push({ x: x + f.x * c + f.z * s, z: z - f.x * s + f.z * c, rot: rotY + f.rot, hw: f.hw, hd: f.hd, y0: y + f.y0, y1: y + f.y1 });
     obj.updateMatrixWorld(true);
     return obj;
   }
@@ -165,6 +197,15 @@ export class World {
     const ox = s.x - Math.sin(s.rot) * 4, oz = s.z - Math.cos(s.rot) * 4;
     const obj = this.placeModel('hamlet', ox, oz, s.rot, s.h);
     this.pois.push({ id: 'hamlet', name: 'Abandoned hamlet', pos: obj.localToWorld(new THREE.Vector3(2, 1, 4)), radius: 12, prompt: 'Look around the hamlet' });
+  }
+
+  placeRuin() {
+    const s = this.ruinSite;
+    if (!s || !this.armoury.has('solarpunk-ruin')) return;
+    // The footprint centre is (0.7, 0.7) in model space. The floor slab stands 3 cm proud of the level ground.
+    const c = Math.cos(s.rot), sn = Math.sin(s.rot), cx = 0.7, cz = 0.7;
+    const obj = this.placeModel('solarpunk-ruin', s.x - (cx * c + cz * sn), s.z - (-cx * sn + cz * c), s.rot, s.h - 0.17);
+    this.pois.push({ id: 'ruin', name: 'Overgrown solar hall', pos: obj.localToWorld(new THREE.Vector3(0, 1, 2)), radius: 9, prompt: 'Explore the ruin' });
   }
 
   findSpawn() {
@@ -210,7 +251,7 @@ export class World {
 
     // Watchtower on the highest reasonable hill
     let best = null;
-    for (const p of t.scatter(500, rand, (x, z, h, up) => h > wl + 6 && up > 0.93 && !this.nearHamlet(x, z, 6))) if (!best || p.y > best.y) best = p;
+    for (const p of t.scatter(500, rand, (x, z, h, up) => h > wl + 6 && up > 0.93 && !this.nearSite(x, z, 6))) if (!best || p.y > best.y) best = p;
     if (best) {
       const tower = this.armoury.build('watchtower');
       tower.position.set(best.x, best.y - 0.3, best.z);
@@ -225,8 +266,8 @@ export class World {
 
   placeNature(rand) {
     const t = this.terrain, w = this.settings.world, wl = w.waterLevel;
-    const treePts = t.scatter(Math.round(900 * w.treeDensity), rand, (x, z, h, up) => h > wl + 1.2 && h < w.heightScale * 0.55 && up > 0.86 && Math.hypot(x - this.spawn.x, z - this.spawn.z) > 6 && !this.nearHamlet(x, z, 2) && !(this.towerSpot && Math.hypot(x - this.towerSpot.x, z - this.towerSpot.z) < 14));
-    const rockPts = t.scatter(Math.round(260 * w.rockDensity), rand, (x, z, h, up) => h > wl + 0.4 && up > 0.6 && Math.hypot(x - this.spawn.x, z - this.spawn.z) > 9 && !this.nearHamlet(x, z, 2));
+    const treePts = t.scatter(Math.round(900 * w.treeDensity), rand, (x, z, h, up) => h > wl + 1.2 && h < w.heightScale * 0.55 && up > 0.86 && Math.hypot(x - this.spawn.x, z - this.spawn.z) > 6 && !this.nearSite(x, z, 2) && !(this.towerSpot && Math.hypot(x - this.towerSpot.x, z - this.towerSpot.z) < 14));
+    const rockPts = t.scatter(Math.round(260 * w.rockDensity), rand, (x, z, h, up) => h > wl + 0.4 && up > 0.6 && Math.hypot(x - this.spawn.x, z - this.spawn.z) > 9 && !this.nearSite(x, z, 2));
     const q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3();
     const mats = (pts, scaleMin, scaleVar, tilt) => pts.map((pt) => {
       const k = scaleMin + rand() * scaleVar;

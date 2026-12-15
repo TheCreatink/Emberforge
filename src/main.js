@@ -89,6 +89,7 @@ async function boot() {
   }
   const interactions = {
     'ember-shrine': () => { player.stamina = settings.player.maxStamina; hud.toast('The shrine glows. Stamina restored.'); },
+    'ruin': () => hud.toast('Panels hum on the roof and the lamps are lit. Someone still tends this place.'),
     'hamlet': () => hud.toast('Smoke curls from a campfire, but nobody is home. A door on the far cottage is open.'),
     'watchtower': () => hud.toast('Its door is barred from the inside. Something here needs a key.'),
   };

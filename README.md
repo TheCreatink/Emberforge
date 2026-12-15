@@ -58,7 +58,7 @@ Useful URL options:
 - Day-night slider, fog and a house low-poly look: flat shading, warm light, soft shadows.
 - Live tuning panel (Tab): every number that shapes game feel is a slider.
 - Interaction system with prompts: the shrine restores stamina, the watchtower is locked (a hook for the first puzzle).
-- **Forge 2.0 and the Forge Bench** (new): a richer primitive model format, a model viewer and editor, validator, contact-sheet renderer and a library of 16 models. A small abandoned hamlet, built entirely from the armoury, stands on levelled ground a short walk from the start.
+- **Forge 2.0 and the Forge Bench** (new): a richer primitive model format, a model viewer and editor, validator, contact-sheet renderer and a library of 16 models. A small abandoned hamlet and an overgrown solarpunk ruin, both built entirely from the armoury, stand on levelled ground a walk from the start. The ruin has stairs you can climb to a solar-panel roof garden.
 
 ## The Forge Bench
 
