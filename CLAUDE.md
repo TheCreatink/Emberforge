@@ -47,6 +47,10 @@ Rules that came from mistakes:
 
 `World.placeModel(id, x, z, rotY)` places any armoury model, with its colliders and lights. `World.placeHamlet()` is the worked example: it finds flat ground, levels a terrain zone (`Terrain.addFlatZone`), places the model, clears trees and rocks around it, and registers an interaction point.
 
+## Links
+
+Whenever a new page or tool gets its own URL, add it to the **Links** table at the top of `README.md` in the same change.
+
 ## Layout
 
 See `README.md`. Tools live in `tools/`. The Forge Bench is `forge.html`.

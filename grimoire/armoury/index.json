@@ -15,6 +15,13 @@
     "hamlet",
     "market-stall",
     "signpost",
-    "hay-cart"
+    "hay-cart",
+    "solar-panel",
+    "wind-turbine",
+    "planter",
+    "vine",
+    "rubble",
+    "bio-lamp",
+    "solarpunk-ruin"
   ]
 }

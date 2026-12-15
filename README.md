@@ -1,5 +1,17 @@
 # Emberforge
 
+## Links
+
+| What | URL |
+| --- | --- |
+| Play the game | https://thecreatink.github.io/Emberforge/ |
+| Forge Bench (model viewer and editor) | https://thecreatink.github.io/Emberforge/forge.html |
+| Bench: the solarpunk ruin | https://thecreatink.github.io/Emberforge/forge.html?model=solarpunk-ruin |
+| Repository | https://github.com/TheCreatink/Emberforge |
+
+These pages go live when the work is merged to `main`. Add a row here whenever a new page or tool gets its own address.
+
+
 A fantasy-forged kit for kindling 3D game prototypes. Every idea starts as an ember (a *spark*); the ones that catch get stoked into something bigger.
 
 Emberforge is a small browser-based 3D framework. It runs with no build step and no install, and it publishes as a playable link on GitHub Pages.
