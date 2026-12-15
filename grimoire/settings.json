@@ -33,5 +33,21 @@
     "rockDensity": 1.0,
     "fogDensity": 0.0075,
     "timeOfDay": 0.46
+  },
+  "inventory": {
+    "_about": "limitStyle: slots (grid, one stack per slot), weight (carry weight), pouches (a few slots per item type). wheelMode: wheel (hold F) or hotbar (keys 1-8).",
+    "limitStyle": "slots",
+    "slotCount": 16,
+    "maxWeight": 30,
+    "pouches": {
+      "resource": 8,
+      "tool": 4,
+      "consumable": 4,
+      "key": 4,
+      "gear": 4
+    },
+    "wheelMode": "wheel",
+    "wheelSlowScale": 0.15,
+    "wheelSlots": 8
   }
 }
