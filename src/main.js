@@ -7,6 +7,9 @@ import { CameraRig } from './player/cameras.js';
 import { Input } from './core/input.js';
 import { Hud } from './ui/hud.js';
 import { buildDebugPanel } from './ui/debug.js';
+import { Game } from './game/game.js';
+import { GameUi } from './ui/gameui.js';
+import { ScanLayer } from './ui/scan.js';
 
 const params = new URLSearchParams(location.search);
 const autostart = params.has('autostart'); // skips the click-to-play overlay (testing, screenshots)
@@ -17,8 +20,13 @@ async function loadJSON(path) {
   return res.json();
 }
 
+// Drop the "_about" notes from a data file.
+const clean = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith('_')));
+
 async function boot() {
-  const [settings, palette] = await Promise.all([loadJSON('./grimoire/settings.json'), loadJSON('./grimoire/palette.json')]);
+  const [settings, palette, items, recipes, abilities] = await Promise.all(
+    ['settings', 'palette', 'items', 'recipes', 'abilities'].map((n) => loadJSON(`./grimoire/${n}.json`)));
+  const itemDefs = clean(items), recipeDefs = clean(recipes), abilityDefs = clean(abilities);
   if (params.get('camera')) settings.camera.mode = params.get('camera');
   if (params.get('seed')) settings.world.seed = Number(params.get('seed'));
   const armoury = await new Armoury(palette).load('./grimoire/armoury/');
@@ -34,7 +42,7 @@ async function boot() {
   const camera = new THREE.PerspectiveCamera(settings.camera.fov, 1, 0.1, 700);
   const input = new Input(canvas);
   const hud = new Hud(document.getElementById('hud'));
-  const world = new World({ settings, palette, armoury });
+  const world = new World({ settings, palette, armoury, items: itemDefs });
   const player = new Player(settings);
   const rig = new CameraRig(camera, settings);
   const avatar = armoury.build('wanderer');
@@ -42,10 +50,28 @@ async function boot() {
   player.respawn(world);
   hud.setMode(settings.camera.mode);
 
-  let panelOpen = false, statsOn = params.has('stats');
+  // Inventory, abilities and the wheel. Progress saves to this browser (add ?fresh to ignore it).
+  let storage = null; try { storage = localStorage; } catch { /* private mode */ }
+  const game = new Game({ items: itemDefs, recipes: recipeDefs, abilities: abilityDefs, settings, storage });
+  if (!params.has('fresh')) game.load();
+  const ui = new GameUi(document.getElementById('hud'), game, palette, { onChange: (m) => m && hud.toast(m) });
+  const scanLayer = new ScanLayer(document.getElementById('hud'));
+  const ctx = { player, world, hud };
+  function restoreWorld() {
+    for (const o of game.placed) if (o.seed === settings.world.seed) world.placeModel(o.model, o.x, o.z, o.rotY, o.y);
+    world.syncPickups(game.flags);
+  }
+  restoreWorld();
+  let noSave = false;
+  const save = () => { if (!noSave) game.save(); };
+  setInterval(save, 8000);
+  addEventListener('pagehide', save);
+
+  let panelOpen = false, invOpen = false, statsOn = params.has('stats');
   const panel = buildDebugPanel({
     settings,
-    onRegenerate: () => { world.generate(); player.respawn(world); hud.toast('A new island rises'); },
+    onRegenerate: () => { world.generate(); restoreWorld(); player.respawn(world); hud.toast('A new island rises'); },
+    onResetSave: () => { noSave = true; game.reset(); location.reload(); },
     onTimeOfDay: () => world.updateTimeOfDay(),
     onFog: (v) => { world.scene.fog.density = v; },
     onRespawn: () => player.respawn(world),
@@ -61,12 +87,22 @@ async function boot() {
     hud.showOverlay(!open && !input.locked && !autostart);
   }
 
+  function setInventory(open) {
+    if (open === invOpen || (open && panelOpen)) return;
+    invOpen = open;
+    if (open && game.wheelOpen) ui.closeWheel();
+    ui.setPanel(open);
+    input.enabled = !open;
+    if (open) { input.unlock(); hud.showOverlay(false); } else { if (!autostart) input.lock(); save(); }
+  }
   addEventListener('keydown', (e) => {
-    if (e.code === 'Tab') { e.preventDefault(); setPanel(!panelOpen); }
+    if (e.code === 'Tab') { e.preventDefault(); if (!invOpen) setPanel(!panelOpen); }
+    else if (e.code === 'KeyI' && !e.repeat && !panelOpen) setInventory(!invOpen);
+    else if (e.code === 'Escape' && invOpen) setInventory(false);
   });
   hud.overlay.addEventListener('click', () => { input.lock(); if (!autostart) hud.showOverlay(false); });
-  canvas.addEventListener('click', () => { if (!input.locked && !panelOpen) input.lock(); });
-  input.onLockChange = (locked) => { if (!panelOpen) hud.showOverlay(!locked && !autostart); };
+  canvas.addEventListener('click', () => { if (!input.locked && !panelOpen && !invOpen) input.lock(); });
+  input.onLockChange = (locked) => { if (!panelOpen && !invOpen) hud.showOverlay(!locked && !autostart); };
   if (autostart) hud.showOverlay(false);
 
   function resize() {
@@ -91,16 +127,57 @@ async function boot() {
     'ember-shrine': () => { player.stamina = settings.player.maxStamina; hud.toast('The shrine glows. Stamina restored.'); },
     'ruin': () => hud.toast('Panels hum on the roof and the lamps are lit. Someone still tends this place.'),
     'hamlet': () => hud.toast('Smoke curls from a campfire, but nobody is home. A door on the far cottage is open.'),
-    'watchtower': () => hud.toast('Its door is barred from the inside. Something here needs a key.'),
+    'watchtower': () => {
+      const inv = game.inventory;
+      if (game.flags.towerOpen) hud.toast('The tower stands open. There is nothing more inside.');
+      else if (!inv.has('tower-key')) hud.toast('Its door is barred from the inside. Something here needs a key.');
+      else if (!inv.fits('spring-boots')) hud.toast('Make some room in your pack first.');
+      else {
+        inv.remove('tower-key'); inv.add('spring-boots'); game.flags.towerOpen = true;
+        hud.toast('The key turns. Inside, on a hook: spring boots. Wear them from your pack (I).', 5200);
+        save();
+      }
+    },
   };
+
+  function useActive() { const r = game.useActive(ctx); if (r.msg) hud.toast(r.msg, 1800); return r; }
+  let fullToast = 0;
+  function collectNearby() {
+    for (const p of world.pickups) {
+      if (game.flags[p.flag]) continue;
+      if (Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z) > 1.5 || Math.abs(p.pos.y - (player.pos.y + 1)) > 1.8) continue;
+      const r = game.collect(p.flag, p.item, p.n);
+      if (r.ok) { p.mesh.visible = false; hud.toast(`+${r.got} ${itemDefs[p.item].name}`, 1500); }
+      else if (r.msg && time > fullToast) { fullToast = time + 3; hud.toast(r.msg, 1500); }
+    }
+  }
 
   let last = performance.now(), time = 0, frames = 0, fpsClock = 0, fps = 0;
   function frame(now) {
     const dt = Math.min((now - last) / 1000, 0.1);
-    last = now; time += dt;
+    last = now;
+    game.update(dt);                       // cooldowns and effect timers run on real time
+    const wdt = dt * game.timeScale();     // slow time and the open wheel slow the world
+    time += wdt;
 
-    if (input.wasPressed('KeyV')) { hud.setMode(rig.cycle()); }
-    player.update(dt, input, world, rig.mode);
+    if (input.enabled) {
+      const hotbar = settings.inventory.wheelMode === 'hotbar', n = game.loadout.length;
+      if (input.wasPressed('KeyV')) { hud.setMode(rig.cycle()); }
+      for (let i = 0; i < Math.min(n, 8); i++) if (input.wasPressed('Digit' + (i + 1))) game.active = i;
+      if (input.wheel) game.active = (game.active + Math.sign(input.wheel) + n) % n;
+      if (!hotbar && input.isDown('KeyF')) {
+        if (!game.wheelOpen) ui.openWheel();
+        ui.moveWheel(input.mouseDX, input.mouseDY);
+        input.mouseDX = input.mouseDY = 0; // the mouse steers the wheel, not the camera
+      } else if (game.wheelOpen) {
+        const pick = ui.closeWheel();
+        if (pick >= 0) game.active = pick;
+      }
+      if (!game.wheelOpen && input.wasPressed('Mouse0')) useActive();
+    }
+    ui.refresh();
+    player.update(game.wheelOpen ? wdt : dt, input, world, rig.mode);
+    collectNearby();
     const poi = nearestPoi();
     hud.setPrompt(poi && input.enabled ? poi.prompt : '');
     if (poi && input.wasPressed('KeyE')) interactions[poi.id]?.();
@@ -108,6 +185,7 @@ async function boot() {
     world.update(time);
     world.followSun(player.pos);
     rig.update(dt, player, input, world, avatar);
+    scanLayer.update(game, world, camera, player);
     hud.setStamina(player.stamina / settings.player.maxStamina);
 
     renderer.render(world.scene, camera);
@@ -123,7 +201,7 @@ async function boot() {
   requestAnimationFrame(frame);
 
   // Handy for tinkering in the browser console, and used by tests.
-  window.emberforge = { settings, palette, armoury, world, player, rig, camera, renderer, input, hud };
+  window.emberforge = { settings, palette, armoury, world, player, rig, camera, renderer, input, hud, game, ui, useActive };
   document.getElementById('loading')?.remove();
 }
 

@@ -17,6 +17,9 @@ export class Input {
       this.down.add(e.code);
     });
     addEventListener('keyup', (e) => this.down.delete(e.code));
+    // Mouse buttons appear as 'Mouse0' (left), 'Mouse1' (middle), 'Mouse2' (right), only while the pointer is locked.
+    addEventListener('mousedown', (e) => { if (!this.locked || !this.enabled) return; this.pressed.add('Mouse' + e.button); this.down.add('Mouse' + e.button); });
+    addEventListener('mouseup', (e) => this.down.delete('Mouse' + e.button));
     addEventListener('blur', () => this.down.clear());
     addEventListener('mousemove', (e) => {
       if (!this.locked) return;

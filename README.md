@@ -44,13 +44,21 @@ Useful URL options:
 | Shift | Sprint (uses stamina) |
 | Space | Jump |
 | E | Interact |
+| Left click | Use the selected wheel slot |
+| Hold F | Open the wheel; move the mouse, release to select (time slows while it is open) |
+| 1 to 8 / mouse wheel | Select a slot directly |
+| I | Pack: items, crafting, equipment, wheel setup |
 | V | Cycle camera: first person, third person, top-down |
 | Q / R | Rotate the view (top-down only) |
 | Mouse wheel | Zoom (third person and top-down) |
 | Tab | Open or close the tuning panel |
 | Esc | Release the mouse |
 
-## What is in 0.2
+## What is in 0.3
+
+- **Inventory, wheel and abilities** (new). Pick up scrap, crystals, herbs and planks around the island. Craft a lantern, a tonic and a scanner in the pack (**I**). Three limit styles you can switch live (slots, carry weight, pouches), and a radial wheel (hold **F**) or a hotbar (1 to 8). Abilities: dash, launch, slow time, scan, place lantern, drink tonic. Climb the ruin's stairs for the tower key, open the watchtower, wear the spring boots and **launch** unlocks. Progress saves in your browser (add `?fresh` to the link to ignore it). All of it is data: `grimoire/items.json`, `recipes.json`, `abilities.json`; see `docs/INVENTORY.md`.
+
+## What was in 0.2
 
 - Procedural island: terrain, beaches, rock, snow, water, scattered pines and boulders, an ember shrine and a watchtower.
 - Player: walk, sprint with stamina, jump, swim, collide with props, stop at steep slopes.
@@ -71,6 +79,7 @@ The format is documented in [`docs/MODEL-FORMAT.md`](docs/MODEL-FORMAT.md). Bool
 ```
 npm install && npx playwright install chromium
 node tools/validate.mjs            # check every model, no browser needed
+node tools/test-game.mjs           # unit tests for inventory, crafting, abilities, save/load
 node tools/loop.mjs cottage        # validate + six-view contact sheet in tools/out/ (one round of the look-and-fix loop)
 node tools/sheet.mjs cottage       # just the contact sheet
 node tools/sheet.mjs --all
@@ -84,11 +93,12 @@ node tools/sheet.mjs --all
 index.html            the game
 forge.html            the Forge Bench (model viewer and editor)
 tools/                validate.mjs and sheet.mjs
-docs/                 MODEL-FORMAT.md
+docs/                 MODEL-FORMAT.md, INVENTORY.md
 CLAUDE.md             studio brief for Claude
 grimoire/             all content as data (edit these, not the code)
   settings.json       tuning values: player, camera, world
   palette.json        the house colour palette
+  items.json          items, recipes.json crafting, abilities.json abilities
   armoury/            primitive models, one JSON file each, listed in index.json
 src/
   main.js             wires everything together
@@ -97,7 +107,8 @@ src/
   world/              terrain and world assembly (sky, light, props, landmarks)
   player/             player controller and the camera rig
   bench/              Forge Bench
-  ui/                 HUD, tuning panel, styles
+  game/               inventory, abilities, effects, save/load (no rendering; tested by tools/test-game.mjs)
+  ui/                 HUD, pack, wheel, tuning panel, styles
 vendor/               Three.js and lil-gui, included so there is no CDN dependency
 ```
 
@@ -142,13 +153,13 @@ Mark this repository as a **template repository** (Settings, General), then use 
 
 ## Roadmap
 
-- [ ] Inventory with switchable limit styles and crafting recipes
-- [ ] Tool and ability wheel with a hotbar toggle
-- [ ] Abilities and skill tree as data, including world-touching abilities such as grapple, glide and scan
+- [x] Inventory with switchable limit styles and crafting recipes
+- [x] Tool and ability wheel with a hotbar toggle
+- [x] Abilities as data (dash, launch, slow time, scan, place object). Still to do: skill tree, grapple, glide, shield, area damage
 - [ ] Puzzle building blocks: switches, plates, movable blocks, locks and keys
 - [ ] Quests and objectives
 - [ ] NPC dialogue and simple enemy AI
-- [ ] Save and load
+- [x] Save and load (inventory, wheel, pickups, placed objects; browser storage)
 - [ ] Audio
 
 ## Licence
