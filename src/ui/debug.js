@@ -1,7 +1,7 @@
 // Live tuning panel (press Tab). Every slider edits the settings object directly.
 import GUI from '../../vendor/lil-gui.esm.min.js';
 
-export function buildDebugPanel({ settings, onRegenerate, onTimeOfDay, onFog, onRespawn, getStatsVisible, setStatsVisible }) {
+export function buildDebugPanel({ settings, onRegenerate, onTimeOfDay, onFog, onRespawn, onResetSave, getStatsVisible, setStatsVisible }) {
   const gui = new GUI({ title: 'Emberforge tuning', width: 300 });
   gui.domElement.style.zIndex = 30;
 
@@ -34,6 +34,14 @@ export function buildDebugPanel({ settings, onRegenerate, onTimeOfDay, onFog, on
   w.add(settings.world, 'rockDensity', 0, 2, 0.05).name('Rock density');
   w.add({ regenerate: onRegenerate }, 'regenerate').name('Regenerate island');
 
+  const inv = gui.addFolder('Inventory');
+  inv.add(settings.inventory, 'limitStyle', ['slots', 'weight', 'pouches']).name('Limit style');
+  inv.add(settings.inventory, 'slotCount', 4, 40, 1).name('Slots');
+  inv.add(settings.inventory, 'maxWeight', 5, 100, 1).name('Max weight');
+  inv.add(settings.inventory, 'wheelMode', ['wheel', 'hotbar']).name('Wheel or hotbar');
+  inv.add(settings.inventory, 'wheelSlowScale', 0, 1, 0.01).name('Time while wheel open');
+  inv.add({ reset: onResetSave }, 'reset').name('Reset saved game');
+
   const d = gui.addFolder('Debug');
   d.add({ stats: getStatsVisible() }, 'stats').name('Show stats').onChange(setStatsVisible);
   d.add({
@@ -44,7 +52,7 @@ export function buildDebugPanel({ settings, onRegenerate, onTimeOfDay, onFog, on
     },
   }, 'copy').name('Copy settings as JSON');
 
-  p.open(); c.open(); w.close(); d.close();
+  p.open(); c.open(); w.close(); inv.close(); d.close();
   gui.hide();
   return gui;
 }

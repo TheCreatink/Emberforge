@@ -51,6 +51,15 @@ The player stands on `World.groundAt(x, z, fromY)`: terrain, or a model's `floor
 
 **Test a placed model by playing it**, not only by looking at it. Headless Playwright can teleport the player (`window.emberforge.player.pos`, `.yaw`), hold a key and read positions. The ruin's stairs looked fine on every contact sheet and were still unreachable: a wall stub blocked the foot of the stairs. Check that stairs can be climbed, walls stop the player, and the player cannot walk through doorways that are too narrow.
 
+## Items, abilities and the wheel
+
+Format: `docs/INVENTORY.md`. Items, recipes and abilities are data in `grimoire/`; reusable behaviours are in `src/game/effects.js`. A new ability that needs new behaviour gets a new effect there, not a special case in `main.js`.
+
+- Run `node tools/test-game.mjs` after any change to `src/game/` or the three data files. It also checks that every id referenced by a recipe, item or ability exists.
+- A world-touching puzzle asks `game.hasAbility('launch')`. Do not look at the player's items directly.
+- Pickups are placed by `World.placePickups()` with its own random stream. Each has a unique flag; never reuse one (a duplicated flag hides several pickups at once).
+- Test by playing, as with models: headless Playwright can press keys (`i`, `f`, digits), read `window.emberforge.game`, and screenshot the pack and wheel. Real mouse clicks and pointer lock cannot be tested headless; say so.
+
 ## Links
 
 Whenever a new page or tool gets its own URL, add it to the **Links** table at the top of `README.md` in the same change.

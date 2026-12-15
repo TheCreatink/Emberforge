@@ -29,7 +29,7 @@ export const effects = {
     const x = player.pos.x - Math.sin(player.yaw) * d, z = player.pos.z - Math.cos(player.yaw) * d;
     if (world.terrain.heightAt(x, z) < world.settings.world.waterLevel + 0.2) return { ok: false, msg: 'Too wet to place that.' };
     const y = world.groundAt(x, z, player.pos.y + 0.5);
-    game.placed.push({ model: def.model, x, z, y, rotY: player.yaw });
+    game.placed.push({ model: def.model, x, z, y, rotY: player.yaw, seed: world.settings.world.seed });
     world.placeModel(def.model, x, z, player.yaw, y);
     return { ok: true, msg: 'Placed.' };
   },

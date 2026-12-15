@@ -17,6 +17,8 @@ export class Player {
     this.sprintLocked = false;
     this.moving = false;
     this.speed = 0;
+    this.dashT = 0; this.dashSpeed = 0;
+    this.wish = { x: 0, z: -1 };
   }
 
   respawn(world) {
@@ -25,6 +27,12 @@ export class Player {
     this.yaw = Math.atan2(-5, -3); // face the shrine, which sits at spawn + (5, 0, 3)
     this.pitch = -0.05;
     this.stamina = this.s.player.maxStamina;
+  }
+
+  // Burst of horizontal speed in the direction you are moving (or looking, if standing still).
+  dash(speed, time) {
+    if (!this.moving) this.wish = { x: -Math.sin(this.yaw), z: -Math.cos(this.yaw) };
+    this.dashSpeed = speed; this.dashT = time;
   }
 
   eye() { return new THREE.Vector3(this.pos.x, this.pos.y + this.s.player.eyeHeight, this.pos.z); }
@@ -49,7 +57,7 @@ export class Player {
     let wx = ax * cos - ay * sin, wz = -ax * sin - ay * cos;
     const len = Math.hypot(wx, wz);
     this.moving = len > 0.01;
-    if (this.moving) { wx /= len; wz /= len; }
+    if (this.moving) { wx /= len; wz /= len; this.wish = { x: wx, z: wz }; }
 
     // Water
     const ground = world.terrain.heightAt(this.pos.x, this.pos.z);
@@ -69,6 +77,7 @@ export class Player {
     const k = 1 - Math.exp(-accel * dt);
     this.vel.x += (tx - this.vel.x) * k;
     this.vel.z += (tz - this.vel.z) * k;
+    if (this.dashT > 0) { this.dashT -= dt; this.vel.x = this.wish.x * this.dashSpeed; this.vel.z = this.wish.z * this.dashSpeed; }
 
     // Jump and gravity
     if (this.inWater) {

@@ -20,14 +20,16 @@ void main(){
 }`;
 
 export class World {
-  constructor({ settings, palette, armoury }) {
+  constructor({ settings, palette, armoury, items = {} }) {
     this.settings = settings;
+    this.items = items; // item definitions, used to colour pickups
     this.palette = palette;
     this.armoury = armoury;
     this.scene = new THREE.Scene();
     this.colliders = [];
     this.pois = [];
     this.animated = [];
+    this.pickups = [];
     this.buildSky();
     this.buildLights();
     this.generate();
@@ -95,6 +97,8 @@ export class World {
     this.floors = [];
     this.pois.length = 0;
     this.animated.length = 0;
+    this.pickups = [];
+    this.ruinObj = null;
     this.grid = new Map();
 
     const w = this.settings.world;
@@ -116,6 +120,7 @@ export class World {
     this.placeHamlet();
     this.placeRuin();
     this.placeNature(rand);
+    this.placePickups();
   }
 
   addSite(id, rand, o) {
@@ -205,8 +210,66 @@ export class World {
     // The footprint centre is (0.7, 0.7) in model space. The floor slab stands 3 cm proud of the level ground.
     const c = Math.cos(s.rot), sn = Math.sin(s.rot), cx = 0.7, cz = 0.7;
     const obj = this.placeModel('solarpunk-ruin', s.x - (cx * c + cz * sn), s.z - (-cx * sn + cz * c), s.rot, s.h - 0.17);
+    this.ruinObj = obj;
     this.pois.push({ id: 'ruin', name: 'Overgrown solar hall', pos: obj.localToWorld(new THREE.Vector3(0, 1, 2)), radius: 9, prompt: 'Explore the ruin' });
   }
+
+  /**
+   * Things to pick up. They use their own random stream (seed * 31 + 777), so they never move the
+   * landmarks, trees or rocks. Each has a flag like "7:scrap:3" that the game saves once it is collected.
+   * The tower key sits on the ruin's upper floor.
+   */
+  placePickups() {
+    const t = this.terrain, w = this.settings.world, wl = w.waterLevel, rand = mulberry32(w.seed * 31 + 777);
+    const clear = (x, z, h) => h > wl + 0.8 && t.normalAt(x, z).y > 0.9 && !this.nearbyColliders(x, z).some((c) => Math.hypot(x - c.x, z - c.z) < c.r + 1.2);
+    const around = (cx, cz, rmin, rmax, count, ok = () => true) => {
+      const out = [];
+      for (let tries = 0; out.length < count && tries < count * 60; tries++) {
+        const a = rand() * Math.PI * 2, d = rmin + rand() * (rmax - rmin), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
+        if (Math.hypot(x, z) > w.size / 2 - 4) continue;
+        const h = t.heightAt(x, z);
+        if (clear(x, z, h) && ok(x, z, h)) out.push({ x, z, y: h });
+      }
+      return out;
+    };
+    const add = (item, n, pts) => pts.forEach((p) => this.addPickup(`${w.seed}:${item}:${this.pickups.length}`, item, n, p.x, p.y + 0.85, p.z)); // flag is unique per pickup
+    const sp = this.spawn;
+    // A few close to the spawn, so a first lantern or tonic is a short walk away
+    add('scrap', 2, around(sp.x, sp.z, 8, 26, 3));
+    add('crystal', 1, around(sp.x, sp.z, 10, 30, 2));
+    add('herb', 2, around(sp.x, sp.z, 8, 28, 3));
+    // Around the buildings
+    for (const [name, site] of [['hamlet', this.hamletSite], ['ruin', this.ruinSite]]) {
+      if (!site) continue;
+      add('scrap', 2, around(site.x, site.z, site.r + 1, site.r + 14, 4));
+      if (name === 'hamlet') add('plank', 3, around(site.x, site.z, site.r - 6, site.r + 10, 5));
+    }
+    add('crystal', 1, around(0, 0, 20, 80, 5, (x, z, h) => h > wl + 5));
+    add('herb', 2, around(0, 0, 10, 85, 8, (x, z, h) => h < wl + 5));
+    add('scrap', 3, around(0, 0, 20, 85, 4));
+    // The tower key: on the ruin's upper floor, so climbing the stairs is the reward
+    if (this.ruinObj) {
+      const p = this.ruinObj.localToWorld(new THREE.Vector3(-2.3, 3.1 + 0.8, -1.85));
+      this.addPickup(`${w.seed}:tower-key`, 'tower-key', 1, p.x, p.y, p.z, true);
+    }
+  }
+
+  addPickup(flag, item, n, x, y, z, special = false) {
+    const def = this.items?.[item];
+    const col = this.palette[def?.color] ?? def?.color ?? '#ffd9a0';
+    const geo = special ? new THREE.OctahedronGeometry(0.34, 0) : new THREE.IcosahedronGeometry(0.22, 0);
+    const mat = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: special ? 1.1 : 0.7, flatShading: true, roughness: 0.6 });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = false;
+    this.scene.add(mesh); this.propGroups.push(mesh);
+    const p = { flag, item, n, pos: mesh.position, mesh, base: y, special, seed: Math.random() * 6 };
+    this.pickups.push(p);
+    return p;
+  }
+
+  /** Hide pickups the game has already collected. */
+  syncPickups(flags) { for (const p of this.pickups) p.mesh.visible = !flags[p.flag]; }
 
   findSpawn() {
     const t = this.terrain, wl = this.settings.world.waterLevel;
@@ -295,6 +358,7 @@ export class World {
 
   update(time) {
     for (const fn of this.animated) fn(time);
+    for (const p of this.pickups) if (p.mesh.visible) { p.mesh.rotation.y = time * 1.4 + p.seed; p.mesh.position.y = p.base + Math.sin(time * 2 + p.seed) * 0.08; }
     if (this.terrain?.water) this.terrain.water.position.y = this.settings.world.waterLevel + Math.sin(time * 0.8) * 0.06;
   }
 }
