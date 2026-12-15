@@ -122,7 +122,7 @@ export function flattenModel(def, palette, resolve = () => undefined, materials)
     for (const c of d.colliders ?? []) {
       if (!isVec(c?.pos, 2) || !isNum(c.radius)) { note('warn', 'colliders', 'Each collider needs "pos": [x, z] and "radius".'); continue; }
       const p = new THREE.Vector3(c.pos[0], 0, c.pos[1]).applyMatrix4(M);
-      colliders.push({ x: p.x, z: p.z, r: c.radius * k });
+      colliders.push({ x: p.x, z: p.z, r: c.radius * k, ...(isNum(c.height) ? { h: c.height * k } : {}) });
     }
     // Walkable surfaces: flat floors, or ramps (y at the -z end, y1 at the +z end). Y rotation and uniform scale only.
     for (const f of d.floors ?? []) {

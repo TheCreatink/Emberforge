@@ -28,7 +28,7 @@ Look at your work in the **Forge Bench** (`forge.html`) or with `node tools/shee
 | `name` | Display name. Also names the meshes, so exports are readable. |
 | `tags` | Free labels. `"scene"` skips the floating-parts check (for models that are several buildings or props). |
 | `parts` | The list of parts (below). Required. |
-| `colliders` | Circles on the ground, `pos: [x, z]` and `radius`. The game uses them to stop the player. They follow the model when it is placed, rotated or reused through `use`. |
+| `colliders` | Circles on the ground, `pos: [x, z]` and `radius`, plus an optional `height` (metres above the model's base). Without `height` a collider blocks at every level. With it the collider is a low obstacle: the player is only stopped while their feet are below its top, and can jump onto it and stand there (keep `height` under about 1.2 m, the jump). Use several small circles with a `height` along a slab or ledge, not one big one. The game uses them to stop the player. They follow the model when it is placed, rotated or reused through `use`. |
 | `floors` | Walkable surfaces for the game: `{ "pos": [x, z], "size": [width, depth], "y": height, "y1": height }`. A flat floor has only `y`. With `y1` it is a ramp: height `y` at the model's -z end and `y1` at its +z end. Use them for mezzanines, stairs and bridges. Terrain is always walkable, so a ground floor needs none. A floor more than 0.5 m above the player is ignored, so players can walk under it. Rotation about y and uniform scale only. |
 | `grime` | `{ "height": 0.9, "amount": 0.4 }` darkens everything below `height` metres, as if damp and mud had crept up it. |
 | `budget` | Triangle budget for the validator's info line (default 3000). Blacksmith buildings can ask for more. |
