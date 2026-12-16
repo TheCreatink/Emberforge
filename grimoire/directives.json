@@ -1,0 +1,51 @@
+{
+ "_about": "Directive stages for the corner card. Format: docs/CHRONICLER.md.",
+ "start": "explore",
+ "stages": {
+  "explore": {
+   "label": "DIRECTIVE // EXPLORE",
+   "chain": [
+    "FIND THE SEALED ARCH",
+    "OPEN THE GATE",
+    "SEE WHAT IS BEHIND IT"
+   ],
+   "tasks": [
+    {
+     "text": "Light the altar flame at the standing stones",
+     "done": [
+      {
+       "flag": "altar-lit"
+      }
+     ]
+    },
+    {
+     "text": "Open the sealed arch",
+     "done": [
+      {
+       "flag": "arch-gate-open"
+      }
+     ]
+    }
+   ]
+  },
+  "rewritten": {
+   "label": "DIRECTIVE v2 // REWRITTEN",
+   "chain": [
+    "FIND THE SEALED ARCH",
+    "OPEN THE GATE",
+    "TAKE THE TONIC",
+    "KEEP EXPLORING"
+   ],
+   "tasks": [
+    {
+     "text": "Light the altar flame at the standing stones",
+     "done": [
+      {
+       "flag": "altar-lit"
+      }
+     ]
+    }
+   ]
+  }
+ }
+}
