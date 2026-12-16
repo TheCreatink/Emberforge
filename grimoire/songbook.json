@@ -1503,6 +1503,55 @@
      "at": 0.45
     }
    ]
+  },
+  "circuit-turn": {
+   "pitchVar": 0.04,
+   "gain": 0.8,
+   "layers": [
+    {
+     "noise": "white",
+     "filter": {
+      "type": "bandpass",
+      "freq": 3200,
+      "q": 1.4
+     },
+     "env": {
+      "a": 0.001,
+      "d": 0.03
+     },
+     "gain": 0.5
+    },
+    {
+     "tone": "square",
+     "freq": [
+      620,
+      420
+     ],
+     "env": {
+      "a": 0.001,
+      "d": 0.045
+     },
+     "gain": 0.1,
+     "filter": {
+      "type": "lowpass",
+      "freq": 1800,
+      "q": 0.7
+     }
+    },
+    {
+     "tone": "sine",
+     "freq": [
+      900,
+      1300
+     ],
+     "env": {
+      "a": 0.004,
+      "d": 0.09
+     },
+     "gain": 0.18,
+     "at": 0.03
+    }
+   ]
   }
  },
  "surfaces": {

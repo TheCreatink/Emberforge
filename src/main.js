@@ -15,6 +15,7 @@ import { Bard } from './bard/bard.js';
 import { Scribe } from './scribe/scribe.js';
 import { ArtificerRuntime } from './artificer/runtime.js';
 import { ScrollUI } from './ui/scroll.js';
+import { CircuitUI } from './ui/circuit.js';
 import { Directives } from './directive/directive.js';
 import { Cutscenes } from './cutscene/cutscene.js';
 import { DirectiveCard, CutsceneView } from './ui/directive.js';
@@ -229,7 +230,8 @@ async function boot() {
   const buildArtificer = () => {
     artificer = new ArtificerRuntime({ world, defs: contraptions, st: scribeState, hooks: {
       sound: (name, at) => (bard.book.events[name] ? bard.event(name, at ? { pos: at } : undefined) : bard.play(name, at ? { pos: at } : undefined)),
-      toast: (t) => hud.toast(t, 2600) } });
+      toast: (t) => hud.toast(t, 2600),
+      openCircuit: (spec) => openCircuit(spec) } });
   };
   buildArtificer();
   let scrollOpen = false;
@@ -241,10 +243,12 @@ async function boot() {
     beginScroll();
     if (r.kind === 'note') scrollUi.showNote(r.scroll, { firstRead: r.firstRead }); else scrollUi.showDialogue(r.dialogue);
   }
+  const circuitUi = new CircuitUI(document.getElementById('hud'), { onClose: () => closeScroll(), sound: (name) => bard.play(name) });
+  function openCircuit(spec) { if (scrollOpen || paused || panelOpen || invOpen) return; beginScroll(); circuitUi.show(spec); }
   function openJournal() { if (scrollOpen || paused || panelOpen || invOpen) return; beginScroll(); scrollUi.showJournal(scribe.journal()); }
   function closeScroll() {
     if (!scrollOpen) return;
-    scrollUi.hide(); scrollOpen = false; input.enabled = true; bard.event('uiClose');
+    scrollUi.hide(); circuitUi.hide(); scrollOpen = false; input.enabled = true; bard.event('uiClose');
     if (!autostart) input.lock();
     save();
   }
