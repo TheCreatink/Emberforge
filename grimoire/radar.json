@@ -1,0 +1,9 @@
+{
+  "_about": "Objective radar: targets shown on the scope only while their conditions hold. Format: docs/RADAR.md.",
+  "range": 140,
+  "targets": [
+    { "poi": "stones", "label": "Standing stones", "when": [{ "directive": "explore" }, { "noFlag": "altar-lit" }] },
+    { "anchor": "rock-arch", "label": "Sealed arch", "when": [{ "directive": "explore" }, { "flag": "altar-lit" }] },
+    { "poi": "ruin", "label": "Solar hall", "when": [{ "directive": "rewritten" }] }
+  ]
+}

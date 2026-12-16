@@ -22,7 +22,7 @@ node tools/spark.mjs new driftwood --title "Driftwood" --blank --git
 ```
 
 - `--dir path` where to create it (default `spark-<id>`).
-- `--blank` starts with no notes and no puzzles. Without it the spark starts with the kit's example island, notes and puzzles to edit or delete.
+- `--blank` starts with no notes, puzzles, directives, cutscenes or radar targets. Without it the spark starts with the kit's example island, notes and puzzles to edit or delete.
 - `--git` makes the first commit. Commit the kit first, or the spark has no earlier kit version to compare against.
 
 Then create an empty repository (`TheCreatink/spark-driftwood`), push, and turn on GitHub Pages (branch `main`, root). The playable link goes in the spark's README Links table.
