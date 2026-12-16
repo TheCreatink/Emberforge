@@ -1,4 +1,5 @@
 // Builds a whole playable island: terrain, sky, light, props, landmarks, colliders.
+import { anchorPoint } from '../artificer/artificer.js';
 import * as THREE from '../../vendor/three.module.js';
 import { Terrain } from './terrain.js';
 import { mulberry32, smoothstep } from '../core/noise.js';
@@ -22,7 +23,8 @@ void main(){
 }`;
 
 export class World {
-  constructor({ settings, palette, armoury, items = {}, scrolls = [] }) {
+  constructor({ settings, palette, armoury, items = {}, scrolls = [], contraptions = {} }) {
+    this.contraptions = contraptions; // puzzles (grimoire/contraptions.json): their spots are kept clear of trees and rocks
     this.scrolls = scrolls; // notes that may lie around the island (their `found` field)
     this.settings = settings;
     this.items = items; // item definitions, used to colour pickups
@@ -97,6 +99,7 @@ export class World {
     for (const g of this.propGroups ?? []) this.scene.remove(g);
     this.propGroups = [];
     this.colliders.length = 0;
+    this.anchors = {};
     this.floors = [];
     this.pois.length = 0;
     this.animated.length = 0;
@@ -113,6 +116,7 @@ export class World {
 
     const rand = mulberry32(w.seed * 31 + 5);
     this.spawn = this.findSpawn();
+    this.anchors.spawn = { x: this.spawn.x, z: this.spawn.z, y: this.terrain?.heightAt?.(this.spawn.x, this.spawn.z) ?? 0, rot: 0 };
     // Building sites: level ground reserved before the terrain is built. Each uses its own random stream,
     // so adding a site never moves the tower, trees or rocks that came before it.
     this.sites = [];
@@ -120,11 +124,13 @@ export class World {
     this.hamletSite = this.addSite('hamlet', rand, { r: 12, fall: 8, minD: 40, maxD: 80 });
     this.ruinSite = this.addSite('ruin', mulberry32(w.seed * 31 + 99), { r: 8.5, fall: 6, minD: 45, maxD: 90 });
     this.stonesSite = this.addSite('stones', mulberry32(w.seed * 31 + 313), { r: 9, fall: 6, minD: 35, maxD: 95 });
+    if (this.stonesSite) this.anchors.stones = { x: this.stonesSite.x, z: this.stonesSite.z, y: this.stonesSite.h, rot: this.stonesSite.rot };
     this.terrain.build();
     this.placeLandmarks(rand);
     this.placeHamlet();
     this.placeRuin();
     this.planOutcrops();
+    this.reserveContraptions();
     this.placeNature(rand);
     this.placeStones();
     this.placeOutcrops();
@@ -215,13 +221,14 @@ export class World {
     obj.rotation.y = rotY;
     this.addProp(obj);
     const c = Math.cos(rotY), s = Math.sin(rotY);
-    for (const col of obj.userData.colliders ?? []) this.addCollider(x + col.x * c + col.z * s, z - col.x * s + col.z * c, col.r, col.h === undefined ? undefined : y + col.h);
+    obj.userData.placed = [];
+    for (const col of obj.userData.colliders ?? []) obj.userData.placed.push(this.addCollider(x + col.x * c + col.z * s, z - col.x * s + col.z * c, col.r, col.h === undefined ? undefined : y + col.h));
     for (const l of obj.userData.lights ?? []) {
       const light = new THREE.PointLight(this.palette[l.color] ?? l.color, l.intensity, l.distance, 1.6);
       light.position.set(...l.pos);
       obj.add(light);
       const seed = Math.random() * 100;
-      this.animated.push((time) => { light.intensity = l.intensity * (1 + (Math.sin(time * 9 + seed) + Math.sin(time * 17.3 + seed)) * 0.5 * l.flicker); });
+      this.animated.push((time) => { light.intensity = l.intensity * (obj.userData.power ?? 1) * (1 + (Math.sin(time * 9 + seed) + Math.sin(time * 17.3 + seed)) * 0.5 * l.flicker); });
     }
     for (const f of obj.userData.floors ?? []) this.floors.push({ x: x + f.x * c + f.z * s, z: z - f.x * s + f.z * c, rot: rotY + f.rot, hw: f.hw, hd: f.hd, y0: y + f.y0, y1: y + f.y1 });
     obj.updateMatrixWorld(true);
@@ -234,6 +241,7 @@ export class World {
     // The model's origin is its first cottage; the level zone is centred 4 m in front of it.
     const ox = s.x - Math.sin(s.rot) * 4, oz = s.z - Math.cos(s.rot) * 4;
     const obj = this.placeModel('hamlet', ox, oz, s.rot, s.h);
+    this.anchors.hamlet = { x: s.x, z: s.z, y: s.h, rot: s.rot };
     this.pois.push({ id: 'hamlet', name: 'Abandoned hamlet', pos: obj.localToWorld(new THREE.Vector3(2, 1, 4)), radius: 12, prompt: 'Look around the hamlet' });
   }
 
@@ -244,6 +252,7 @@ export class World {
     const c = Math.cos(s.rot), sn = Math.sin(s.rot), cx = 0.7, cz = 0.7;
     const obj = this.placeModel('solarpunk-ruin', s.x - (cx * c + cz * sn), s.z - (-cx * sn + cz * c), s.rot, s.h - 0.17);
     this.ruinObj = obj;
+    this.anchors.ruin = { x: s.x, z: s.z, y: s.h, rot: s.rot };
     this.pois.push({ id: 'ruin', name: 'Overgrown solar hall', pos: obj.localToWorld(new THREE.Vector3(0, 1, 2)), radius: 9, prompt: 'Explore the ruin' });
   }
 
@@ -342,6 +351,7 @@ export class World {
     const key = (Math.floor(x / 8)) + ',' + (Math.floor(z / 8));
     if (!this.grid.has(key)) this.grid.set(key, []);
     this.grid.get(key).push(c);
+    return c;
   }
 
   nearbyColliders(x, z) {
@@ -436,6 +446,7 @@ export class World {
     const s = this.stonesSite;
     if (!s || !this.armoury.has('standing-stone')) return;
     const rand = mulberry32(this.settings.world.seed * 31 + 314);
+    this.anchors.stones = { x: s.x, z: s.z, y: s.h, rot: s.rot };
     if (this.armoury.has('altar-stone')) this.placeModel('altar-stone', s.x, s.z, s.rot, s.h);
     const n = 7;
     for (let i = 0; i < n; i++) {
@@ -462,14 +473,33 @@ export class World {
     const rand = mulberry32(w.seed * 31 + 411);
     const pts = t.scatter(Math.round(16 * w.rockDensity), rand, (x, z, h, up) => ok(x, z, h, up) && up > 0.9);
     for (const pt of pts) this.keepOut.push({ x: pt.x, z: pt.z, r: 3.2 });
-    this.outcropPlan = { arch, pts, rand };
+    // The arch's turn is drawn now (it was the first draw at placement, so nothing else moves) so puzzles can be laid out around it.
+    const archRot = arch ? rand() * Math.PI * 2 : 0;
+    if (arch) this.anchors['rock-arch'] = { x: arch.x, z: arch.z, y: arch.y - 0.1, rot: archRot };
+    this.outcropPlan = { arch, pts, rand, archRot };
+  }
+
+  /** Reserves the ground each puzzle uses, so trees, rocks and ground cover keep out of it. */
+  reserveContraptions() {
+    for (const [cid, def] of Object.entries(this.contraptions)) {
+      if (cid.startsWith('_')) continue;
+      const a = this.anchors[def.place?.anchor]; if (!a) continue;
+      if (def.place.clear) this.keepOut.push({ x: a.x, z: a.z, r: def.place.clear });
+      for (const e of def.elements) {
+        if (!e.model) continue;
+        const p = anchorPoint(a, e.at);
+        this.keepOut.push({ x: p.x, z: p.z, r: e.type === 'plate' ? 1.2 : 1.6 });
+      }
+    }
   }
 
   /** Places the planned outcrops and arch. */
   placeOutcrops() {
     const plan = this.outcropPlan;
     if (!plan) return;
-    if (plan.arch) this.placeModel('rock-arch', plan.arch.x, plan.arch.z, plan.rand() * Math.PI * 2, plan.arch.y - 0.1);
+    if (plan.arch) {
+      this.placeModel('rock-arch', plan.arch.x, plan.arch.z, plan.archRot, plan.arch.y - 0.1);
+    }
     for (const pt of plan.pts) this.placeModel('rock-outcrop', pt.x, pt.z, plan.rand() * Math.PI * 2, pt.y - 0.3);
   }
 

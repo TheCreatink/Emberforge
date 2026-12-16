@@ -44,7 +44,7 @@ Useful URL options:
 | Mouse | Look (click the game to capture the mouse) |
 | Shift | Sprint (uses stamina) |
 | Space | Jump |
-| E | Interact |
+| E | Interact (read, talk, touch a rune, offer to a lock) |
 | Left click | Use the selected wheel slot |
 | Hold F | Open the wheel; move the mouse, release to select (time slows while it is open) |
 | 1 to 8 / mouse wheel | Select a slot directly |
@@ -61,7 +61,8 @@ Useful URL options:
 
 - **The Bard** (new): sound, made in the browser from `grimoire/songbook.json` with no audio files. Footsteps that change with the ground (grass, sand, rock, snow, wood, shallows, swimming), jump and landing, pick-up, crafting, menu and ability sounds, wind, sea and birdsong that follow where you are, and a shrine hum, campfire crackle and standing-stone hum that you hear in 3D as you walk up to them. **Bard's Stage** (`bard.html`) plays every sound and measures it. Format: `docs/SOUND.md`.
 
-- **The Scribe** (new): notes and conversations written as data in `grimoire/scrolls/`. Read a note at a place (the hamlet's ledger, the ruin's log) or find torn pages lying about; press **J** for the **journal** of notes you have read. Talk to the standing stones: branching choices that can depend on your pack, flags and abilities, and can give items or set flags. Format: `docs/SCRIBE.md`.
+- **The Artificer** (new): plates, switches, locks, doors and lamps wired together as data in `grimoire/contraptions.json`. Two examples: the sealed arch (offer a lantern to the socket, then press both plates before the first one lifts; the gate sinks and a flask waits behind it) and the altar flame (touch the rune at the standing stones to light a brazier across the circle). Format: `docs/ARTIFICER.md`.
+- **The Scribe**: notes and conversations written as data in `grimoire/scrolls/`. Read a note at a place (the hamlet's ledger, the ruin's log) or find torn pages lying about; press **J** for the **journal** of notes you have read. Talk to the standing stones: branching choices that can depend on your pack, flags and abilities, and can give items or set flags. Format: `docs/SCRIBE.md`.
 
 ## What was in 0.4
 
@@ -94,6 +95,7 @@ The format is documented in [`docs/MODEL-FORMAT.md`](docs/MODEL-FORMAT.md). Bool
 ```
 npm install && npx playwright install chromium
 node tools/validate.mjs            # check every model, no browser needed
+node tools/test-artificer.mjs      # puzzle rules and grimoire/contraptions.json
 node tools/test-game.mjs           # unit tests for inventory, crafting, abilities, save/load
 node tools/test-forge.mjs          # unit tests for the Blacksmith geometry (cuts, bevels, textures coordinates)
 node tools/loop.mjs cottage        # validate + six-view contact sheet in tools/out/ (one round of the look-and-fix loop)
@@ -114,6 +116,7 @@ CLAUDE.md             studio brief for Claude
 grimoire/             all content as data (edit these, not the code)
   settings.json       tuning values: player, camera, world
   palette.json        the house colour palette
+  contraptions.json   puzzles (plates, switches, locks, doors)
   items.json          items, recipes.json crafting, abilities.json abilities
   materials.json      Blacksmith procedural textures
   armoury/            primitive models, one JSON file each, listed in index.json
@@ -126,6 +129,7 @@ src/
   world/              terrain and world assembly (sky, light, props, landmarks)
   player/             player controller and the camera rig
   bench/              Forge Bench
+  artificer/          puzzle rules (artificer.js, tested) and in-game placement (runtime.js)
   game/               inventory, abilities, effects, save/load (no rendering; tested by tools/test-game.mjs)
   ui/                 HUD, pack, wheel, tuning panel, styles
 vendor/               Three.js and lil-gui, included so there is no CDN dependency
@@ -175,11 +179,11 @@ Mark this repository as a **template repository** (Settings, General), then use 
 - [x] Inventory with switchable limit styles and crafting recipes
 - [x] Tool and ability wheel with a hotbar toggle
 - [x] Abilities as data (dash, launch, slow time, scan, place object). Still to do: skill tree, grapple, glide, shield, area damage
-- [ ] Puzzle building blocks: switches, plates, movable blocks, locks and keys
+- [x] Puzzle building blocks: plates, switches, locks, doors and lamps (the Artificer). Still to do: movable blocks, timers across a level
 - [ ] Quests and objectives
 - [ ] NPC dialogue and simple enemy AI
 - [x] Save and load (inventory, wheel, pickups, placed objects; browser storage)
-- [ ] Audio
+- [x] Audio (the Bard)
 
 ## Licence
 

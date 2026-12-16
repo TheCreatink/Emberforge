@@ -1121,6 +1121,307 @@
      "gain": 1.473
     }
    ]
+  },
+  "plate-down": {
+   "pitchVar": 0.04,
+   "gain": 0.8,
+   "layers": [
+    {
+     "noise": "brown",
+     "filter": {
+      "type": "lowpass",
+      "freq": 420,
+      "q": 0.8
+     },
+     "env": {
+      "a": 0.004,
+      "d": 0.16
+     },
+     "gain": 0.84
+    },
+    {
+     "tone": "sine",
+     "freq": [
+      95,
+      55
+     ],
+     "env": {
+      "a": 0.003,
+      "d": 0.2
+     },
+     "gain": 0.35
+    },
+    {
+     "tone": "triangle",
+     "freq": 520,
+     "env": {
+      "a": 0.003,
+      "d": 0.35
+     },
+     "gain": 0.049,
+     "at": 0.05
+    }
+   ]
+  },
+  "plate-up": {
+   "pitchVar": 0.04,
+   "gain": 0.7,
+   "layers": [
+    {
+     "noise": "brown",
+     "filter": {
+      "type": "lowpass",
+      "freq": 520,
+      "q": 0.8
+     },
+     "env": {
+      "a": 0.004,
+      "d": 0.1
+     },
+     "gain": 0.675
+    },
+    {
+     "tone": "sine",
+     "freq": [
+      70,
+      110
+     ],
+     "env": {
+      "a": 0.003,
+      "d": 0.12
+     },
+     "gain": 0.262
+    }
+   ]
+  },
+  "switch": {
+   "pitchVar": 0.03,
+   "gain": 0.8,
+   "layers": [
+    {
+     "noise": "pink",
+     "filter": {
+      "type": "bandpass",
+      "freq": 1800,
+      "q": 1.2
+     },
+     "env": {
+      "a": 0.002,
+      "d": 0.05
+     },
+     "gain": 0.9
+    },
+    {
+     "tone": "square",
+     "freq": [
+      300,
+      180
+     ],
+     "env": {
+      "a": 0.002,
+      "d": 0.06
+     },
+     "gain": 0.12,
+     "filter": {
+      "type": "lowpass",
+      "freq": 900,
+      "q": 0.7
+     }
+    },
+    {
+     "tone": "sine",
+     "freq": 440,
+     "env": {
+      "a": 0.01,
+      "d": 0.4
+     },
+     "gain": 0.2,
+     "at": 0.06
+    }
+   ]
+  },
+  "lock-click": {
+   "pitchVar": 0.02,
+   "gain": 0.8,
+   "layers": [
+    {
+     "noise": "white",
+     "filter": {
+      "type": "highpass",
+      "freq": 2500,
+      "q": 0.6
+     },
+     "env": {
+      "a": 0.001,
+      "d": 0.025
+     },
+     "gain": 0.35
+    },
+    {
+     "tone": "triangle",
+     "freq": [
+      1400,
+      900
+     ],
+     "env": {
+      "a": 0.002,
+      "d": 0.05
+     },
+     "gain": 0.2
+    },
+    {
+     "noise": "brown",
+     "filter": {
+      "type": "lowpass",
+      "freq": 300,
+      "q": 0.7
+     },
+     "env": {
+      "a": 0.004,
+      "d": 0.2
+     },
+     "gain": 0.9,
+     "at": 0.12
+    }
+   ]
+  },
+  "solved": {
+   "gain": 0.8,
+   "layers": [
+    {
+     "tone": "triangle",
+     "freq": 392,
+     "env": {
+      "a": 0.005,
+      "d": 0.5
+     },
+     "gain": 0.25
+    },
+    {
+     "tone": "triangle",
+     "freq": 494,
+     "env": {
+      "a": 0.005,
+      "d": 0.5
+     },
+     "gain": 0.25,
+     "at": 0.1
+    },
+    {
+     "tone": "triangle",
+     "freq": 587,
+     "env": {
+      "a": 0.005,
+      "d": 0.7
+     },
+     "gain": 0.25,
+     "at": 0.2
+    },
+    {
+     "tone": "sine",
+     "freq": 1175,
+     "env": {
+      "a": 0.005,
+      "d": 0.8
+     },
+     "gain": 0.06,
+     "at": 0.2
+    }
+   ]
+  },
+  "gate-open": {
+   "gain": 0.9,
+   "layers": [
+    {
+     "noise": "brown",
+     "filter": {
+      "type": "lowpass",
+      "freq": [
+       200,
+       420
+      ],
+      "q": 0.9
+     },
+     "env": {
+      "a": 0.15,
+      "d": 2.6
+     },
+     "gain": 0.84
+    },
+    {
+     "tone": "sine",
+     "freq": [
+      60,
+      45
+     ],
+     "env": {
+      "a": 0.2,
+      "d": 2.4
+     },
+     "gain": 0.154
+    },
+    {
+     "noise": "pink",
+     "filter": {
+      "type": "bandpass",
+      "freq": 900,
+      "q": 1.5
+     },
+     "env": {
+      "a": 0.4,
+      "d": 2.0
+     },
+     "gain": 0.14
+    }
+   ]
+  },
+  "gate-close": {
+   "gain": 0.9,
+   "layers": [
+    {
+     "noise": "brown",
+     "filter": {
+      "type": "lowpass",
+      "freq": [
+       420,
+       200
+      ],
+      "q": 0.9
+     },
+     "env": {
+      "a": 0.1,
+      "d": 2.2
+     },
+     "gain": 0.936
+    },
+    {
+     "tone": "sine",
+     "freq": [
+      50,
+      38
+     ],
+     "env": {
+      "a": 0.01,
+      "d": 0.5
+     },
+     "gain": 0.252,
+     "at": 1.9
+    },
+    {
+     "noise": "brown",
+     "filter": {
+      "type": "lowpass",
+      "freq": 200,
+      "q": 0.8
+     },
+     "env": {
+      "a": 0.004,
+      "d": 0.5
+     },
+     "gain": 0.72,
+     "at": 1.9
+    }
+   ]
   }
  },
  "surfaces": {

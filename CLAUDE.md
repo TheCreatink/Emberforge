@@ -11,7 +11,7 @@ This repository is a browser-based kit for building small 3D first-person explor
 - **Grimoire**: the folder of data definitions (`grimoire/`).
 - **Armoury**: the library of approved models (`grimoire/armoury/`).
 - **Bench** and **Blacksmith**: the quick-blockout and the detailed model builders.
-- **Hearth**: the pause and settings menu. **Bard**: sound. **Scribe**: notes, dialogue and the journal. **Artificer**: switches, doors and puzzles (to come).
+- **Hearth**: the pause and settings menu. **Bard**: sound. **Scribe**: notes, dialogue and the journal. **Artificer**: plates, switches, locks, doors and puzzles.
 
 ## Rules of the house
 
@@ -79,6 +79,10 @@ Format: `docs/SOUND.md`. Sounds are data in `grimoire/songbook.json`; the code i
 ## Notes and dialogue (the Scribe)
 
 Format: `docs/SCRIBE.md`. Scrolls are data in `grimoire/scrolls/` (list the id in `index.json`). Conditions and effects use world flags, the pack and abilities, so a conversation can open a door, and a puzzle can read what was said: set a flag in `do`, test it with `game.flags`. Run `node tools/test-scribe.mjs` after any change. It checks structure, not quality: read new scrolls in the game and say plainly that the writing is a draft for the director. Never make a scroll the only way to learn something required; a hint in a note should also be findable by playing.
+
+## Puzzles (the Artificer)
+
+Format: `docs/ARTIFICER.md`. A puzzle is data in `grimoire/contraptions.json`: elements (plate, switch, lock, zone, door, lamp) wired with expressions, plus rules that run Scribe effects. Run `node tools/test-artificer.mjs` after any change: it validates the data. Puzzle ground is reserved in `World.reserveContraptions()` before trees are placed, so a puzzle's anchor must be known by then (`World.anchors`). A door's colliders are switched off while it is open (`collider.off`), and the player's collision loop skips them. **Play every puzzle** headless (teleport, stand on plates, press E through `emberforge.artificer.nearest(pos).press()`), including the failure paths, and say what you could not test (real keys, real timing at full frame rate, how it feels).
 
 ## Links
 

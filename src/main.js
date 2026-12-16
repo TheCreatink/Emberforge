@@ -13,6 +13,7 @@ import { ScanLayer } from './ui/scan.js';
 import { PauseMenu } from './ui/pause.js';
 import { Bard } from './bard/bard.js';
 import { Scribe } from './scribe/scribe.js';
+import { ArtificerRuntime } from './artificer/runtime.js';
 import { ScrollUI } from './ui/scroll.js';
 import { defaultPrefs, loadPrefs, savePrefs, applyPrefs } from './core/prefs.js';
 
@@ -31,6 +32,7 @@ const clean = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !k.sta
 async function boot() {
   const scrollIndex = await loadJSON('grimoire/scrolls/index.json');
   const scrollList = await Promise.all(scrollIndex.scrolls.map((id) => loadJSON(`grimoire/scrolls/${id}.json`)));
+  const contraptions = await loadJSON('grimoire/contraptions.json');
   const [settings, palette, items, recipes, abilities, songbook] = await Promise.all(
     ['settings', 'palette', 'items', 'recipes', 'abilities', 'songbook'].map((n) => loadJSON(`./grimoire/${n}.json`)));
   const itemDefs = clean(items), recipeDefs = clean(recipes), abilityDefs = clean(abilities);
@@ -60,7 +62,7 @@ async function boot() {
   for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, wake, { capture: true });
   document.addEventListener('visibilitychange', () => (document.hidden ? bard.suspend() : bard.resume()));
   const hud = new Hud(document.getElementById('hud'));
-  const world = new World({ settings, palette, armoury, items: itemDefs, scrolls: scrollList });
+  const world = new World({ settings, palette, armoury, items: itemDefs, scrolls: scrollList, contraptions });
   const player = new Player(settings);
   const rig = new CameraRig(camera, settings);
   const avatar = armoury.build('wanderer');
@@ -90,7 +92,7 @@ async function boot() {
   let started = autostart, paused = false; // started: the mouse has been captured once, so releasing it means pause
   const panel = buildDebugPanel({
     settings,
-    onRegenerate: () => { world.generate(); restoreWorld(); syncEmitters(); player.respawn(world); hud.toast('A new island rises'); },
+    onRegenerate: () => { world.generate(); buildArtificer(); restoreWorld(); syncEmitters(); player.respawn(world); hud.toast('A new island rises'); },
     onResetSave: () => { noSave = true; game.reset(); location.reload(); },
     onTimeOfDay: () => world.updateTimeOfDay(),
     onFog: (v) => { world.scene.fog.density = v; },
@@ -184,6 +186,14 @@ async function boot() {
     itemName: (id) => itemDefs[id]?.name ?? id,
   };
   const scribe = new Scribe(scrollList, scribeState);
+  // The Artificer: plates, switches, locks and gates. Rebuilt whenever the island is.
+  let artificer = null;
+  const buildArtificer = () => {
+    artificer = new ArtificerRuntime({ world, defs: contraptions, st: scribeState, hooks: {
+      sound: (name, at) => (bard.book.events[name] ? bard.event(name, at ? { pos: at } : undefined) : bard.play(name, at ? { pos: at } : undefined)),
+      toast: (t) => hud.toast(t, 2600) } });
+  };
+  buildArtificer();
   let scrollOpen = false;
   const scrollUi = new ScrollUI(document.getElementById('hud'), { onClose: () => closeScroll() });
   function beginScroll() { scrollOpen = true; input.enabled = false; input.unlock(); hud.showOverlay(false); bard.event('uiOpen'); }
@@ -266,9 +276,11 @@ async function boot() {
     ui.refresh();
     player.update(game.wheelOpen ? wdt : dt, input, world, rig.mode);
     collectNearby();
-    const poi = nearestPoi();
-    hud.setPrompt(poi && input.enabled ? (scribe.at(poi.id)?.prompt ?? poi.prompt) : '');
-    if (poi && input.wasPressed('KeyE')) { const s = scribe.at(poi.id); if (s) openScroll(s.id); else interactions[poi.id]?.(); }
+    artificer.update(wdt, player);
+    const poi = nearestPoi(), puz = input.enabled ? artificer.nearest(player.pos) : null;
+    hud.setPrompt(puz ? puz.prompt : poi && input.enabled ? (scribe.at(poi.id)?.prompt ?? poi.prompt) : '');
+    if (puz && input.wasPressed('KeyE')) puz.press();
+    else if (poi && input.wasPressed('KeyE')) { const s = scribe.at(poi.id); if (s) openScroll(s.id); else interactions[poi.id]?.(); }
 
     world.update(time);
     world.followSun(player.pos);
@@ -297,7 +309,7 @@ async function boot() {
   requestAnimationFrame(frame);
 
   // Handy for tinkering in the browser console, and used by tests.
-  window.emberforge = { scribe, openScroll, bard, settings, palette, armoury, world, player, rig, camera, renderer, input, hud, game, ui, useActive };
+  window.emberforge = { get artificer() { return artificer; }, scribe, openScroll, bard, settings, palette, armoury, world, player, rig, camera, renderer, input, hud, game, ui, useActive };
   document.getElementById('loading')?.remove();
 }
 

@@ -19,7 +19,7 @@
  ],
  "nodes": {
   "hello": {
-   "say": "…Warm hands. You came on foot, and quietly. Few do.",
+   "say": "\u2026Warm hands. You came on foot, and quietly. Few do.",
    "choices": [
     {
      "text": "Who is speaking?",
@@ -28,6 +28,15 @@
     {
      "text": "What is this place?",
      "next": "place"
+    },
+    {
+     "text": "The brazier is burning.",
+     "if": [
+      {
+       "flag": "altar-lit"
+      }
+     ],
+     "next": "flame"
     },
     {
      "text": "I brought a light.",
@@ -81,6 +90,10 @@
      "text": "Leave quietly."
     }
    ]
+  },
+  "flame": {
+   "say": "Yes. I felt the heat reach the far stones first. It has been a long time since anyone lit that for me.",
+   "next": "hello"
   }
  }
 }
