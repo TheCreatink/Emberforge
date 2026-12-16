@@ -152,5 +152,75 @@
     "publish": "altar-lit"
    }
   ]
+ },
+ "power-board": {
+  "name": "The power board",
+  "place": {
+   "anchor": "stones",
+   "clear": 0
+  },
+  "elements": [
+   {
+    "id": "board",
+    "type": "circuit",
+    "model": "circuit-console",
+    "at": [
+     0,
+     -3.3
+    ],
+    "title": "Standing stones relay",
+    "prompt": "Reroute the power",
+    "doneText": "Both lamps are lit. The relay hums.",
+    "sounds": {
+     "on": "solved"
+    },
+    "board": {
+     "layout": [
+      "..E..",
+      "..-..",
+      "S-T-L",
+      "....-",
+      "....E"
+     ],
+     "start": [
+      "00000",
+      "00000",
+      "01210",
+      "00000",
+      "00000"
+     ],
+     "solution": [
+      "00000",
+      "00100",
+      "00002",
+      "00001",
+      "00000"
+     ]
+    }
+   },
+   {
+    "id": "beacon",
+    "type": "lamp",
+    "model": "brazier",
+    "at": [
+     0,
+     3.8
+    ],
+    "when": "board",
+    "publish": "power-board-lit"
+   }
+  ],
+  "rules": [
+   {
+    "id": "surge",
+    "when": "board",
+    "once": true,
+    "do": [
+     {
+      "toast": "Across the circle, a second flame catches from the relay."
+     }
+    ]
+   }
+  ]
  }
 }
