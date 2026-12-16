@@ -61,7 +61,8 @@ Useful URL options:
 
 - **The Bard** (new): sound, made in the browser from `grimoire/songbook.json` with no audio files. Footsteps that change with the ground (grass, sand, rock, snow, wood, shallows, swimming), jump and landing, pick-up, crafting, menu and ability sounds, wind, sea and birdsong that follow where you are, and a shrine hum, campfire crackle and standing-stone hum that you hear in 3D as you walk up to them. **Bard's Stage** (`bard.html`) plays every sound and measures it. Format: `docs/SOUND.md`.
 
-- **The Artificer** (new): plates, switches, locks, doors and lamps wired together as data in `grimoire/contraptions.json`. Two examples: the sealed arch (offer a lantern to the socket, then press both plates before the first one lifts; the gate sinks and a flask waits behind it) and the altar flame (touch the rune at the standing stones to light a brazier across the circle). Format: `docs/ARTIFICER.md`.
+- **The Surveyor** (new): hand-laid levels. `grimoire/levels/<name>.json` sets the ground (flat terraces, cliffs, painted surfaces), props, places and pickups, replacing the procedural island. Try `index.html?level=demo`. Format: `docs/LEVEL.md`.
+- **The Artificer**: plates, switches, locks, doors and lamps wired together as data in `grimoire/contraptions.json`. Two examples: the sealed arch (offer a lantern to the socket, then press both plates before the first one lifts; the gate sinks and a flask waits behind it) and the altar flame (touch the rune at the standing stones to light a brazier across the circle). Format: `docs/ARTIFICER.md`.
 - **The Scribe**: notes and conversations written as data in `grimoire/scrolls/`. Read a note at a place (the hamlet's ledger, the ruin's log) or find torn pages lying about; press **J** for the **journal** of notes you have read. Talk to the standing stones: branching choices that can depend on your pack, flags and abilities, and can give items or set flags. Format: `docs/SCRIBE.md`.
 
 ## What was in 0.4
@@ -96,6 +97,7 @@ The format is documented in [`docs/MODEL-FORMAT.md`](docs/MODEL-FORMAT.md). Bool
 npm install && npx playwright install chromium
 node tools/validate.mjs            # check every model, no browser needed
 node tools/spark.mjs new <id>      # start a spark (docs/SPARKS.md)
+node tools/test-level.mjs          # hand-laid levels (docs/LEVEL.md)
 node tools/test-spark.mjs          # the merge rules used when a spark takes in a newer kit
 node tools/test-artificer.mjs      # puzzle rules and grimoire/contraptions.json
 node tools/test-game.mjs           # unit tests for inventory, crafting, abilities, save/load
@@ -129,7 +131,7 @@ src/
   forge/forge.js      turns armoury JSON into flat-shaded meshes, and validates it
   forge/smith.js      Blacksmith shapes: bevel, cut box, lathe, extrude, wobble
   forge/textures.js   procedural texture painters
-  world/              terrain and world assembly (sky, light, props, landmarks)
+  world/              terrain, hand-laid levels (level.js) and world assembly (sky, light, props, landmarks)
   player/             player controller and the camera rig
   bench/              Forge Bench
   artificer/          puzzle rules (artificer.js, tested) and in-game placement (runtime.js)
