@@ -168,7 +168,8 @@ export class World {
     for (const p of L.pickups ?? []) {
       if (skip.has(p.id)) continue;
       const [x, z] = p.at;
-      this.addPickup(`${w.seed}:level:${p.id}`, p.item, p.n ?? 1, x, (p.y ?? this.groundAt(x, z)) + (p.height ?? 0.85), z, !!p.special);
+      const pk = this.addPickup(`${w.seed}:level:${p.id}`, p.item, p.n ?? 1, x, (p.y ?? this.groundAt(x, z)) + (p.height ?? 0.85), z, !!p.special);
+      pk.id = p.id; pk.group = p.group; // so the radar can ask for "the cells" by name
     }
     this.placeFoundNotes();
   }

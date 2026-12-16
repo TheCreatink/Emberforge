@@ -11,7 +11,7 @@ This repository is a browser-based kit for building small 3D first-person explor
 - **Grimoire**: the folder of data definitions (`grimoire/`).
 - **Armoury**: the library of approved models (`grimoire/armoury/`).
 - **Bench** and **Blacksmith**: the quick-blockout and the detailed model builders.
-- **Hearth**: the pause and settings menu. **Bard**: sound. **Scribe**: notes, dialogue and the journal. **Artificer**: plates, switches, locks, doors and puzzles. **Surveyor**: hand-laid levels. **Chronicler**: the directive card and cutscenes.
+- **Hearth**: the pause and settings menu. **Bard**: sound. **Scribe**: notes, dialogue and the journal. **Artificer**: plates, switches, locks, doors and puzzles. **Surveyor**: hand-laid levels. **Chronicler**: the directive card, cutscenes and the objective radar.
 
 ## Rules of the house
 
@@ -91,6 +91,8 @@ Format: `docs/LEVEL.md`. A level in `grimoire/levels/<name>.json` replaces the p
 ## Story (the Chronicler)
 
 Format: `docs/CHRONICLER.md`. The directive card and cutscenes are data in `grimoire/directives.json` and `grimoire/cutscenes.json`; the story rewrites the card with the Scribe effect `{directive}` and starts a scene with `{cutscene}`. Run `node tools/test-cutscene.mjs` after any change. **Play every scene** headless (`?autostart&fresh&cutscene=<id>`): read the scene clock, check the player stays frozen, skip it with Space, and screenshot the screen at the points that matter (wait on `emberforge.cutscenes.active.t`, not wall time: headless frames are slow). Skipping a scene cuts the show but still runs every `do` and `then` once, so state never depends on watching. A task on the card that reads a flag the Artificer publishes (`altar-lit`) cannot be faked from the console, because the puzzle rewrites it every frame. Say what you could not see: motion at real speed, timing feel, and sound.
+
+The objective radar (`docs/RADAR.md`, `grimoire/radar.json`) belongs to the same story: its targets are switched by the same conditions. Run `node tools/test-radar.mjs` after any change, and check by playing that the blip is where the thing really is (face the target: the blip is at the top; turn left: it moves right). A new blank spark starts with empty directives, cutscenes and radar data.
 
 ## Sparks
 

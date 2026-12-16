@@ -18,6 +18,8 @@ import { ScrollUI } from './ui/scroll.js';
 import { Directives } from './directive/directive.js';
 import { Cutscenes } from './cutscene/cutscene.js';
 import { DirectiveCard, CutsceneView } from './ui/directive.js';
+import { radar as readRadar } from './radar/radar.js';
+import { RadarScope } from './ui/radar.js';
 import { defaultPrefs, loadPrefs, savePrefs, applyPrefs } from './core/prefs.js';
 
 const params = new URLSearchParams(location.search);
@@ -44,7 +46,7 @@ async function boot() {
   const scrollIndex = await loadJSON('grimoire/scrolls/index.json');
   const scrollList = await Promise.all(scrollIndex.scrolls.map((id) => loadJSON(`grimoire/scrolls/${id}.json`)));
   const contraptions = await loadJSON('grimoire/contraptions.json');
-  const [directiveDefs, cutsceneDefs] = await Promise.all([loadJSON('grimoire/directives.json'), loadJSON('grimoire/cutscenes.json')]);
+  const [directiveDefs, cutsceneDefs, radarDefs] = await Promise.all([loadJSON('grimoire/directives.json'), loadJSON('grimoire/cutscenes.json'), loadJSON('grimoire/radar.json')]);
   // A hand-laid level replaces the procedural island: ?level=<name> or "level" in spark.json, from grimoire/levels/<name>.json.
   const levelName = params.get('level') ?? spark.level;
   const level = levelName ? await loadJSON(`grimoire/levels/${levelName}.json`) : null;
@@ -214,6 +216,7 @@ async function boot() {
     if (!r.changed) return;
     freshSteps = r.fresh; card.render(directives.view(freshSteps)); card.glitch(); bard.play('directive-glitch');
   }
+  const scope = new RadarScope(hudRoot); let radarWasOn = null;
   const cutscenes = new Cutscenes(cutsceneDefs, scribeState);
   let storyStarted = false, lastShot = null;
   function beginStory() { // the opening scene waits until the player has taken the mouse, so it is not played behind the start card
@@ -338,6 +341,9 @@ async function boot() {
     }
     csView.render(cutscenes.active?.view() ?? null);
     card.render(directives.view(freshSteps));
+    const rd = readRadar(radarDefs, scribeState, { pois: world.pois, pickups: world.pickups, anchors: world.anchors }, { x: player.pos.x, z: player.pos.z, yaw: player.yaw }, (f) => game.flags[f]);
+    if (radarWasOn === false && rd.on) { hud.toast('Proximity radar online', 2200); bard.event('uiOpen'); }
+    radarWasOn = rd.on; scope.render(rd, now / 1000);
     scanLayer.update(game, world, camera, player);
     if (game.active !== lastActive) { lastActive = game.active; bard.event('uiTick'); }
     camera.getWorldDirection(fwd);
@@ -362,7 +368,7 @@ async function boot() {
   requestAnimationFrame(frame);
 
   // Handy for tinkering in the browser console, and used by tests.
-  window.emberforge = { get artificer() { return artificer; }, cutscenes, directives, scribe, openScroll, bard, settings, palette, armoury, world, player, rig, camera, renderer, input, hud, game, ui, useActive };
+  window.emberforge = { get artificer() { return artificer; }, scope, radarDefs, cutscenes, directives, scribe, openScroll, bard, settings, palette, armoury, world, player, rig, camera, renderer, input, hud, game, ui, useActive };
   document.getElementById('loading')?.remove();
 
   // A spark's own code: spark.json says "code": true, and spark/index.js exports a default function. It gets the same
