@@ -1,8 +1,10 @@
 import { keysTableHTML } from './keys.js';
 
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
 // Minimal HUD: crosshair, stamina bar, interaction prompt, toast, click-to-play overlay.
 export class Hud {
-  constructor(root) {
+  constructor(root, { title = 'Emberforge', tagline = 'Kindle a spark. See if it burns.' } = {}) {
     root.innerHTML = `
       <div id="crosshair"></div>
       <div id="vitals"><div class="bar"><i id="stamina"></i></div><span id="mode"></span></div>
@@ -10,8 +12,8 @@ export class Hud {
       <div id="toast" hidden></div>
       <div id="overlay">
         <div class="card">
-          <h1>Emberforge</h1>
-          <p class="tag">Kindle a spark. See if it burns.</p>
+          <h1>${esc(title)}</h1>
+          <p class="tag">${esc(tagline)}</p>
           <p class="go">Click to play</p>
           ${keysTableHTML()}
         </div>

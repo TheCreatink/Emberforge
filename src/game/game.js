@@ -3,9 +3,12 @@ import { Inventory } from './inventory.js';
 import { effects } from './effects.js';
 
 export const SAVE_KEY = 'emberforge.save';
+/** The save key for a spark id. The kit's own id keeps the original key, so existing saves still load. */
+export const saveKeyFor = (id) => (!id || id === 'emberforge' ? SAVE_KEY : `emberforge.${id}.save`);
 
 export class Game {
-  constructor({ items, recipes, abilities, settings, storage = null }) {
+  constructor({ items, recipes, abilities, settings, storage = null, saveKey = SAVE_KEY }) {
+    this.saveKey = saveKey; // each spark has its own, because sparks on one GitHub Pages site share browser storage
     this.items = items; this.recipes = recipes; this.abilities = abilities; this.settings = settings;
     this.storage = storage;
     this.inventory = new Inventory(items, recipes, settings.inventory);
@@ -117,7 +120,7 @@ export class Game {
     this.placed = Array.isArray(d.placed) ? d.placed : [];
     return true;
   }
-  save() { try { this.storage?.setItem(SAVE_KEY, JSON.stringify(this.toJSON())); return true; } catch { return false; } }
-  load() { try { const t = this.storage?.getItem(SAVE_KEY); return t ? this.fromJSON(JSON.parse(t)) : false; } catch { return false; } }
-  reset() { this.storage?.removeItem?.(SAVE_KEY); }
+  save() { try { this.storage?.setItem(this.saveKey, JSON.stringify(this.toJSON())); return true; } catch { return false; } }
+  load() { try { const t = this.storage?.getItem(this.saveKey); return t ? this.fromJSON(JSON.parse(t)) : false; } catch { return false; } }
+  reset() { this.storage?.removeItem?.(this.saveKey); }
 }

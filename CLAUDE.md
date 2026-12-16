@@ -84,6 +84,10 @@ Format: `docs/SCRIBE.md`. Scrolls are data in `grimoire/scrolls/` (list the id i
 
 Format: `docs/ARTIFICER.md`. A puzzle is data in `grimoire/contraptions.json`: elements (plate, switch, lock, zone, door, lamp) wired with expressions, plus rules that run Scribe effects. Run `node tools/test-artificer.mjs` after any change: it validates the data. Puzzle ground is reserved in `World.reserveContraptions()` before trees are placed, so a puzzle's anchor must be known by then (`World.anchors`). A door's colliders are switched off while it is open (`collider.off`), and the player's collision loop skips them. **Play every puzzle** headless (teleport, stand on plates, press E through `emberforge.artificer.nearest(pos).press()`), including the failure paths, and say what you could not test (real keys, real timing at full frame rate, how it feels).
 
+## Sparks
+
+Format: `docs/SPARKS.md`. In a spark repository (it has `kit.json`) read `SPARK.md` first: it holds the pitch and scope. **Do not edit kit files in a spark** (`src/`, `tools/`, `docs/`, the html pages): the next sync replaces them. Put the spark's data in `grimoire/` and any code the kit cannot express in `spark/index.js`. If a spark needs the kit to change, make the change in the kit and sync. Commit before `node tools/spark.mjs sync`, run `--dry-run` first, and handle `grimoire/.incoming/` before moving on. In the kit, `node tools/test-spark.mjs` covers the merge rules; after changing `tools/spark.mjs`, rehearse it: create a spark, move the kit on, edit the spark, sync, and read the result.
+
 ## Links
 
 Whenever a new page or tool gets its own URL, add it to the **Links** table at the top of `README.md` in the same change.

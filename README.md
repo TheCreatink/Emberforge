@@ -95,6 +95,8 @@ The format is documented in [`docs/MODEL-FORMAT.md`](docs/MODEL-FORMAT.md). Bool
 ```
 npm install && npx playwright install chromium
 node tools/validate.mjs            # check every model, no browser needed
+node tools/spark.mjs new <id>      # start a spark (docs/SPARKS.md)
+node tools/test-spark.mjs          # the merge rules used when a spark takes in a newer kit
 node tools/test-artificer.mjs      # puzzle rules and grimoire/contraptions.json
 node tools/test-game.mjs           # unit tests for inventory, crafting, abilities, save/load
 node tools/test-forge.mjs          # unit tests for the Blacksmith geometry (cuts, bevels, textures coordinates)
@@ -113,6 +115,7 @@ forge.html            the Forge Bench (model viewer and editor)
 tools/                validate.mjs and sheet.mjs
 docs/                 MODEL-FORMAT.md, INVENTORY.md
 CLAUDE.md             studio brief for Claude
+spark.json            this spark's id, title and tagline (the kit is the spark called emberforge)
 grimoire/             all content as data (edit these, not the code)
   settings.json       tuning values: player, camera, world
   palette.json        the house colour palette
@@ -172,7 +175,13 @@ Then add `"barrel"` to `grimoire/armoury/index.json`. Place it in the game with 
 
 ## Making a spark (a new prototype)
 
-Mark this repository as a **template repository** (Settings, General), then use **Use this template** to create a repository per idea, for example `spark-driftwood`. Each spark gets its own history and its own playable link.
+Each idea gets its own repository (for example `spark-driftwood`) holding a copy of the kit plus its own grimoire:
+
+```
+node tools/spark.mjs new driftwood --title "Driftwood" --blank --git
+```
+
+Later, `node tools/spark.mjs sync` takes in a newer kit and merges the data. Full guide: `docs/SPARKS.md`.
 
 ## Roadmap
 
