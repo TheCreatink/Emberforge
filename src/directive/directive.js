@@ -43,7 +43,7 @@ export class Directives {
 export function checkDirectives(defs, ctx = {}) {
   const errors = [], warnings = [];
   const stages = defs?.stages ?? {};
-  if (!Object.keys(stages).length) { warnings.push('no stages'); return { errors, warnings }; }
+  if (!Object.keys(stages).length) { if (!defs?.stages) warnings.push('no "stages" list'); return { errors, warnings }; } // an empty list is a spark with no story yet
   if (defs.start && !stages[defs.start]) errors.push(`start: no stage called "${defs.start}"`);
   if (!defs.start) warnings.push('no "start" stage: the card stays hidden until a rule sets a directive');
   for (const [id, s] of Object.entries(stages)) {

@@ -63,6 +63,7 @@ Useful URL options:
 
 - **The Surveyor** (new): hand-laid levels. `grimoire/levels/<name>.json` sets the ground (flat terraces, cliffs, painted surfaces), props, places and pickups, replacing the procedural island. Try `index.html?level=demo`. Format: `docs/LEVEL.md`.
 - **The Chronicler** (new): the **directive card** in the top left (what you are doing now; the story rewrites it with a glitch and amber new steps) and short skippable **cutscenes** (CRT boot screen, fades, camera moves, captions). Both are data: `grimoire/directives.json` and `grimoire/cutscenes.json`. Try `index.html?cutscene=demo_boot`; `?nostory` skips the opening scene. Format: `docs/CHRONICLER.md`.
+- **The objective radar** (new): a scope in the top right that shows only what the current objective needs (a place, an anchor, or every pickup of a group still lying about), switched by the directive stage and flags, and optionally unlocked by the story. Data: `grimoire/radar.json`. Format: `docs/RADAR.md`.
 - **The Artificer**: plates, switches, locks, doors and lamps wired together as data in `grimoire/contraptions.json`. Two examples: the sealed arch (offer a lantern to the socket, then press both plates before the first one lifts; the gate sinks and a flask waits behind it) and the altar flame (touch the rune at the standing stones to light a brazier across the circle). Format: `docs/ARTIFICER.md`.
 - **The Scribe**: notes and conversations written as data in `grimoire/scrolls/`. Read a note at a place (the hamlet's ledger, the ruin's log) or find torn pages lying about; press **J** for the **journal** of notes you have read. Talk to the standing stones: branching choices that can depend on your pack, flags and abilities, and can give items or set flags. Format: `docs/SCRIBE.md`.
 
@@ -100,6 +101,7 @@ node tools/validate.mjs            # check every model, no browser needed
 node tools/spark.mjs new <id>      # start a spark (docs/SPARKS.md)
 node tools/test-level.mjs          # hand-laid levels (docs/LEVEL.md)
 node tools/test-cutscene.mjs       # directive card and cutscenes (docs/CHRONICLER.md)
+node tools/test-radar.mjs          # objective radar (docs/RADAR.md)
 node tools/test-spark.mjs          # the merge rules used when a spark takes in a newer kit
 node tools/test-artificer.mjs      # puzzle rules and grimoire/contraptions.json
 node tools/test-game.mjs           # unit tests for inventory, crafting, abilities, save/load
