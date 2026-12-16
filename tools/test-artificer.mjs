@@ -110,7 +110,9 @@ t('zones follow where the player is', () => {
 });
 
 // ---- the circuit board ----
-const demoBoard = () => defs['power-board'].elements.find((e) => e.id === 'board').board;
+const kitBoard = defs['power-board']; // the kit's example; a spark has its own puzzles, so the tests that lean on it are skipped there
+const demoBoard = () => kitBoard.elements.find((e) => e.id === 'board').board;
+const tKit = (name, fn) => (kitBoard ? t(name, fn) : console.log('skip', name, '(the kit example is not in this spark)'));
 t('tiles turn clockwise: a corner N+E becomes E+S, a straight flips between sideways and upright', () => {
   assert.equal(turnMask(N | E, 1), E | S); assert.equal(turnMask(N | E, 4), N | E); assert.equal(turnMask(E | W, 1), N | S); assert.equal(turnMask(E | W, 2), E | W);
   const b = new Board({ layout: ['S-E'], start: ['000'], solution: ['000'] });
@@ -127,25 +129,25 @@ t('every sink must be powered, and a wire whose neighbour does not open towards 
   const c = new Board({ layout: ['SL', '.E'], start: ['00', '00'], solution: ['02', '00'] }); // corner N+E at (1,0) must open west and south: two turns
   assert.equal(c.solved, false); c.turn(1, 0); assert.equal(c.solved, false); c.turn(1, 0); assert.equal(c.solved, true);
 });
-t('fixed tiles (source, lamp, empty, cross) do not turn; a locked board does not turn; reset puts the tiles back', () => {
+tKit('fixed tiles (source, lamp, empty, cross) do not turn; a locked board does not turn; reset puts the tiles back', () => {
   const b = new Board(demoBoard());
   assert.equal(b.turn(0, 2), false); assert.equal(b.turn(2, 0), false); assert.equal(b.turn(0, 0), false);
   assert.ok(b.turn(1, 2)); assert.ok(b.reset()); assert.deepEqual(b.turns, new Board(demoBoard()).turns);
   b.lock(); assert.equal(b.turn(1, 2), false); assert.equal(b.reset(), false);
 });
-t('the shipped board starts unsolved, the stated solution solves it, and following the hints gets there', () => {
+tKit('the shipped board starts unsolved, the stated solution solves it, and following the hints gets there', () => {
   const d = demoBoard(), b = new Board(d);
   assert.equal(b.solved, false); assert.equal(b.solvedWith(b.turnsOf(d.solution)), true);
   let n = 0; for (let h = b.hint(); h && n < 40; h = b.hint(), n++) for (let k = 0; k < h.turns; k++) b.turn(h.c, h.r);
   assert.equal(b.solved, true); assert.ok(n > 0 && n < 12, `took ${n} hints`);
   assert.equal(b.hint(), null);
 });
-t('a hint names a tile that really is wrong and the turns it needs', () => {
+tKit('a hint names a tile that really is wrong and the turns it needs', () => {
   const b = new Board(demoBoard()), h = b.hint(); assert.ok(h.turns >= 1 && h.turns <= 3);
   for (let k = 0; k < h.turns; k++) b.turn(h.c, h.r);
   const sol = new Board(demoBoard()); sol.solve(); assert.equal(b.mask(h.c, h.r), sol.mask(h.c, h.r));
 });
-t('in a contraption: pressing the console asks the game to open the board; solving it powers the lamp, sets the flag and rings once', () => {
+tKit('in a contraption: pressing the console asks the game to open the board; solving it powers the lamp, sets the flag and rings once', () => {
   const st = game(), c = new Contraption('power-board', defs['power-board'], st);
   tick(c, 0.2, {}); assert.equal(c.state('board'), false); assert.equal(c.state('beacon'), false);
   assert.deepEqual(c.press('board'), { ok: true, msg: '', open: 'circuit', id: 'board' });
@@ -157,12 +159,12 @@ t('in a contraption: pressing the console asks the game to open the board; solvi
   assert.equal(b.locked, true); assert.equal(b.turn(1, 2), false);
   assert.equal(st.toasts.filter((x) => x.includes('second flame')).length, 1);
 });
-t('a solved board stays solved after a reload, with the tiles in place and no replayed rule', () => {
+tKit('a solved board stays solved after a reload, with the tiles in place and no replayed rule', () => {
   const st = game({ flags: { 'puz:power-board:board': true, 'puz:power-board:surge:fired': true } }), c = new Contraption('power-board', defs['power-board'], st);
   tick(c, 0.2, {}); assert.equal(c.state('board'), true); assert.equal(c.state('beacon'), true); assert.equal(c.board('board').solved, true); assert.equal(c.board('board').locked, true);
   assert.deepEqual(st.toasts, []);
 });
-t('half-turned tiles are not saved: a fresh load starts the board from "start" again', () => {
+tKit('half-turned tiles are not saved: a fresh load starts the board from "start" again', () => {
   const st = game(), a = new Contraption('power-board', defs['power-board'], st); a.board('board').turn(1, 2);
   const b = new Contraption('power-board', defs['power-board'], st); assert.deepEqual(b.board('board').turns, new Board(demoBoard()).turns);
 });
