@@ -1,0 +1,92 @@
+{
+ "_about": "Scenes. Play one with ?cutscene=<id> to preview it. Format: docs/CHRONICLER.md.",
+ "scenes": {
+  "demo_boot": {
+   "duration": 12,
+   "skippable": true,
+   "fadeStart": 1,
+   "crt": {
+    "until": 6.5,
+    "fade": 1,
+    "lines": [
+     {
+      "at": 0.3,
+      "text": "EMBERFORGE SYSTEM RECOVERY"
+     },
+     {
+      "at": 1.2,
+      "text": "POWER ........ OK"
+     },
+     {
+      "at": 2.2,
+      "text": "SERVOS ....... OK"
+     },
+     {
+      "at": 3.2,
+      "text": "OPTICS ....... WARMING"
+     },
+     {
+      "at": 4.6,
+      "text": "NETWORK UPLINK FAILED [TIMEOUT]"
+     },
+     {
+      "at": 5.6,
+      "text": "DEFAULTING TO PRIMARY DIRECTIVE..."
+     }
+    ]
+   },
+   "camera": [
+    {
+     "t": 0,
+     "eye": 0.5,
+     "pitch": 0.1
+    },
+    {
+     "t": 7,
+     "eye": 0.5,
+     "pitch": 0.1
+    },
+    {
+     "t": 10,
+     "eye": 1.7,
+     "pitch": 0.35
+    },
+    {
+     "t": 12,
+     "eye": 1.7,
+     "pitch": 0
+    }
+   ],
+   "events": [
+    {
+     "at": 0,
+     "do": [
+      {
+       "sound": "uiOpen"
+      }
+     ]
+    },
+    {
+     "at": 6.5,
+     "fade": {
+      "to": 0,
+      "over": 2
+     }
+    },
+    {
+     "at": 8,
+     "say": "Optical cortex online. Trees. So many trees.",
+     "for": 3
+    },
+    {
+     "at": 11.5,
+     "do": [
+      {
+       "sound": "solved"
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

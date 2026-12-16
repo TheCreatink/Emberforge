@@ -15,6 +15,9 @@ import { Bard } from './bard/bard.js';
 import { Scribe } from './scribe/scribe.js';
 import { ArtificerRuntime } from './artificer/runtime.js';
 import { ScrollUI } from './ui/scroll.js';
+import { Directives } from './directive/directive.js';
+import { Cutscenes } from './cutscene/cutscene.js';
+import { DirectiveCard, CutsceneView } from './ui/directive.js';
 import { defaultPrefs, loadPrefs, savePrefs, applyPrefs } from './core/prefs.js';
 
 const params = new URLSearchParams(location.search);
@@ -41,6 +44,7 @@ async function boot() {
   const scrollIndex = await loadJSON('grimoire/scrolls/index.json');
   const scrollList = await Promise.all(scrollIndex.scrolls.map((id) => loadJSON(`grimoire/scrolls/${id}.json`)));
   const contraptions = await loadJSON('grimoire/contraptions.json');
+  const [directiveDefs, cutsceneDefs] = await Promise.all([loadJSON('grimoire/directives.json'), loadJSON('grimoire/cutscenes.json')]);
   // A hand-laid level replaces the procedural island: ?level=<name> or "level" in spark.json, from grimoire/levels/<name>.json.
   const levelName = params.get('level') ?? spark.level;
   const level = levelName ? await loadJSON(`grimoire/levels/${levelName}.json`) : null;
@@ -155,7 +159,7 @@ async function boot() {
   }
   addEventListener('keydown', (e) => {
     if (paused) { if (e.code === 'Escape' && !e.repeat) setPause(false); return; }
-    if (scrollOpen) return;
+    if (scrollOpen || cutscenes.active) return;
     if (e.code === 'Tab') { e.preventDefault(); if (!invOpen) setPanel(!panelOpen); }
     else if (e.code === 'KeyI' && !e.repeat && !panelOpen) setInventory(!invOpen);
     else if (e.code === 'KeyJ' && !e.repeat && !panelOpen && !invOpen) openJournal();
@@ -165,7 +169,7 @@ async function boot() {
   hud.overlay.addEventListener('click', () => { input.lock(); if (!autostart) hud.showOverlay(false); });
   canvas.addEventListener('click', () => { if (!input.locked && !panelOpen && !invOpen && !paused && !scrollOpen) input.lock(); });
   input.onLockChange = (locked) => {
-    if (locked) { started = true; hud.showOverlay(false); if (paused) setPause(false); return; }
+    if (locked) { started = true; beginStory(); hud.showOverlay(false); if (paused) setPause(false); return; }
     if (panelOpen || invOpen || paused || scrollOpen) return;
     if (started && !autostart) setPause(true); else hud.showOverlay(!autostart);
   };
@@ -196,8 +200,27 @@ async function boot() {
     give: (id, n = 1) => game.inventory.add(id, n), take: (id, n = 1) => game.inventory.remove(id, n),
     ability: (id) => game.hasAbility(id), toast: (t) => hud.toast(t, 2200), sound: (name) => (bard.book.events[name] ? bard.event(name) : bard.play(name)),
     itemName: (id) => itemDefs[id]?.name ?? id,
+    count: (id) => game.inventory.count(id),
+    currentDirective: () => directives.id, setDirective: (id) => rewriteDirective(id), playCutscene: (id) => cutscenes.play(id),
   };
   const scribe = new Scribe(scrollList, scribeState);
+  // The Chronicler: the directive card and scenes. The card is the story's thread; a scene takes the camera and the screen.
+  const hudRoot = document.getElementById('hud');
+  const directives = new Directives(directiveDefs, { get: () => game.directive, set: (v) => { game.directive = v; } }, scribeState);
+  const card = new DirectiveCard(hudRoot), csView = new CutsceneView(hudRoot);
+  let freshSteps = [];
+  function rewriteDirective(id) {
+    const r = directives.set(id);
+    if (!r.changed) return;
+    freshSteps = r.fresh; card.render(directives.view(freshSteps)); card.glitch(); bard.play('directive-glitch');
+  }
+  const cutscenes = new Cutscenes(cutsceneDefs, scribeState);
+  let storyStarted = false, lastShot = null;
+  function beginStory() { // the opening scene waits until the player has taken the mouse, so it is not played behind the start card
+    if (storyStarted) return; storyStarted = true;
+    if (params.get('cutscene')) cutscenes.play(params.get('cutscene'), { force: true });
+    else if (!params.has('nostory')) cutscenes.startup();
+  }
   // The Artificer: plates, switches, locks and gates. Rebuilt whenever the island is.
   let artificer = null;
   const buildArtificer = () => {
@@ -270,8 +293,14 @@ async function boot() {
     game.update(dt);                       // cooldowns and effect timers run on real time
     const wdt = dt * game.timeScale();     // slow time and the open wheel slow the world
     time += wdt;
+    if (started && !storyStarted) beginStory(); // autostart
+    const scene = cutscenes.active;               // a scene freezes the player and takes the camera
+    if (scene && input.wasPressed('Space')) cutscenes.skip();
+    cutscenes.update(dt);
+    if (lastShot && !cutscenes.active) { player.yaw = lastShot.yaw; player.pitch = lastShot.pitch; lastShot = null; } // the player keeps the way the scene left them facing
+    const frozen = !!cutscenes.active;
 
-    if (input.enabled) {
+    if (input.enabled && !frozen) {
       const hotbar = settings.inventory.wheelMode === 'hotbar', n = game.loadout.length;
       if (input.wasPressed('KeyV')) { hud.setMode(rig.cycle()); }
       for (let i = 0; i < Math.min(n, 8); i++) if (input.wasPressed('Digit' + (i + 1))) game.active = i;
@@ -287,10 +316,9 @@ async function boot() {
       if (!game.wheelOpen && input.wasPressed('Mouse0')) useActive();
     }
     ui.refresh();
-    player.update(game.wheelOpen ? wdt : dt, input, world, rig.mode);
-    collectNearby();
+    if (!frozen) { player.update(game.wheelOpen ? wdt : dt, input, world, rig.mode); collectNearby(); }
     artificer.update(wdt, player);
-    const poi = nearestPoi(), puz = input.enabled ? artificer.nearest(player.pos) : null;
+    const poi = frozen ? null : nearestPoi(), puz = input.enabled && !frozen ? artificer.nearest(player.pos) : null;
     hud.setPrompt(puz ? puz.prompt : poi && input.enabled ? (scribe.at(poi.id)?.prompt ?? poi.prompt) : '');
     if (puz && input.wasPressed('KeyE')) puz.press();
     else if (poi && input.wasPressed('KeyE')) { const s = scribe.at(poi.id); if (s) openScroll(s.id); else interactions[poi.id]?.(); }
@@ -299,6 +327,17 @@ async function boot() {
     world.update(time);
     world.followSun(player.pos);
     rig.update(dt, player, input, world, avatar);
+    if (cutscenes.active) {
+      const eye = player.eye(), shot = cutscenes.active.sample({ pos: player.pos, yaw: player.yaw, pitch: player.pitch, eye: eye.y - player.pos.y });
+      if (shot) {
+        const sh = cutscenes.active.view().shake;
+        camera.position.set(shot.pos[0] + sh[0], shot.pos[1] + sh[1], shot.pos[2] + sh[2]);
+        camera.rotation.set(shot.pitch, shot.yaw, 0, 'YXZ');
+        lastShot = { yaw: shot.yaw, pitch: shot.pitch }; avatar.visible = false;
+      }
+    }
+    csView.render(cutscenes.active?.view() ?? null);
+    card.render(directives.view(freshSteps));
     scanLayer.update(game, world, camera, player);
     if (game.active !== lastActive) { lastActive = game.active; bard.event('uiTick'); }
     camera.getWorldDirection(fwd);
@@ -323,7 +362,7 @@ async function boot() {
   requestAnimationFrame(frame);
 
   // Handy for tinkering in the browser console, and used by tests.
-  window.emberforge = { get artificer() { return artificer; }, scribe, openScroll, bard, settings, palette, armoury, world, player, rig, camera, renderer, input, hud, game, ui, useActive };
+  window.emberforge = { get artificer() { return artificer; }, cutscenes, directives, scribe, openScroll, bard, settings, palette, armoury, world, player, rig, camera, renderer, input, hud, game, ui, useActive };
   document.getElementById('loading')?.remove();
 
   // A spark's own code: spark.json says "code": true, and spark/index.js exports a default function. It gets the same

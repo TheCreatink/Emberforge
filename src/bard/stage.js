@@ -18,6 +18,7 @@ const groups = [
   ['Abilities', (n) => n.startsWith('ability')],
   ['Scattered sounds (birds, crickets, fire)', (n) => ['bird-a', 'bird-b', 'cricket', 'pop', 'pop-low'].includes(n)],
   ['Puzzles (plates, switches, locks, gates)', (n) => ['plate-down', 'plate-up', 'switch', 'lock-click', 'solved', 'gate-open', 'gate-close'].includes(n)],
+  ['Story (directive card)', (n) => ['directive-glitch'].includes(n)],
   ['Other', () => true],   // anything a spark adds still shows up and is measured
 ];
 const used = new Set();
