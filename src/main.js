@@ -7,7 +7,7 @@ import { CameraRig } from './player/cameras.js';
 import { Input } from './core/input.js';
 import { Hud } from './ui/hud.js';
 import { buildDebugPanel } from './ui/debug.js';
-import { Game } from './game/game.js';
+import { Game, saveKeyFor } from './game/game.js';
 import { GameUi } from './ui/gameui.js';
 import { ScanLayer } from './ui/scan.js';
 import { PauseMenu } from './ui/pause.js';
@@ -29,7 +29,15 @@ async function loadJSON(path) {
 // Drop the "_about" notes from a data file.
 const clean = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith('_')));
 
+// A spark's identity (spark.json). The kit itself is the spark called "emberforge". Missing file: the kit's defaults.
+async function loadSpark() {
+  try { const r = await fetch('spark.json'); if (r.ok) return { id: 'emberforge', title: 'Emberforge', ...(await r.json()) }; } catch { /* no spark.json */ }
+  return { id: 'emberforge', title: 'Emberforge' };
+}
+
 async function boot() {
+  const spark = await loadSpark();
+  document.title = spark.title;
   const scrollIndex = await loadJSON('grimoire/scrolls/index.json');
   const scrollList = await Promise.all(scrollIndex.scrolls.map((id) => loadJSON(`grimoire/scrolls/${id}.json`)));
   const contraptions = await loadJSON('grimoire/contraptions.json');
@@ -61,7 +69,7 @@ async function boot() {
   const wake = () => bard.unlock();
   for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, wake, { capture: true });
   document.addEventListener('visibilitychange', () => (document.hidden ? bard.suspend() : bard.resume()));
-  const hud = new Hud(document.getElementById('hud'));
+  const hud = new Hud(document.getElementById('hud'), { title: spark.title, tagline: spark.tagline });
   const world = new World({ settings, palette, armoury, items: itemDefs, scrolls: scrollList, contraptions });
   const player = new Player(settings);
   const rig = new CameraRig(camera, settings);
@@ -71,7 +79,7 @@ async function boot() {
   hud.setMode(settings.camera.mode);
 
   // Inventory, abilities and the wheel. Progress saves to this browser (add ?fresh to ignore it).
-  const game = new Game({ items: itemDefs, recipes: recipeDefs, abilities: abilityDefs, settings, storage });
+  const game = new Game({ items: itemDefs, recipes: recipeDefs, abilities: abilityDefs, settings, storage, saveKey: saveKeyFor(spark.id) });
   if (!params.has('fresh')) game.load();
   const ui = new GameUi(document.getElementById('hud'), game, palette, { onChange: (m, kind) => { if (m) hud.toast(m); if (kind) bard.event(kind); } });
   const scanLayer = new ScanLayer(document.getElementById('hud'));
@@ -250,6 +258,7 @@ async function boot() {
 
   const fwd = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   let lastActive = game.active;
+  const frameHooks = []; // a spark's own code (spark/index.js) can run every frame
   let last = performance.now(), time = 0, frames = 0, fpsClock = 0, fps = 0;
   function frame(now) {
     const real = Math.min((now - last) / 1000, 0.1), dt = paused ? 0 : real;
@@ -282,6 +291,7 @@ async function boot() {
     if (puz && input.wasPressed('KeyE')) puz.press();
     else if (poi && input.wasPressed('KeyE')) { const s = scribe.at(poi.id); if (s) openScroll(s.id); else interactions[poi.id]?.(); }
 
+    for (const f of frameHooks) f(dt, wdt);
     world.update(time);
     world.followSun(player.pos);
     rig.update(dt, player, input, world, avatar);
@@ -311,6 +321,15 @@ async function boot() {
   // Handy for tinkering in the browser console, and used by tests.
   window.emberforge = { get artificer() { return artificer; }, scribe, openScroll, bard, settings, palette, armoury, world, player, rig, camera, renderer, input, hud, game, ui, useActive };
   document.getElementById('loading')?.remove();
+
+  // A spark's own code: spark.json says "code": true, and spark/index.js exports a default function. It gets the same
+  // handles as the console (window.emberforge) and can run something every frame. It never needs to touch src/.
+  if (spark.code) {
+    try {
+      const m = await import(new URL('../spark/index.js', import.meta.url).href);
+      await m.default?.(window.emberforge, { spark, onFrame: (f) => frameHooks.push(f) });
+    } catch (e) { console.error('spark/index.js failed:', e); hud.toast("The spark's own code failed. See the console."); }
+  }
 }
 
 boot().catch((err) => {

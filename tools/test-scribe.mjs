@@ -9,6 +9,9 @@ const index = j('scrolls/index'), scrolls = index.scrolls.map((id) => j(`scrolls
 const items = j('items'), abilities = j('abilities');
 const POIS = ['hamlet', 'ruin', 'ember-shrine', 'watchtower', 'stones'];
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok  ', name); };
+// Tests of the kit's example conversation. A spark that has written its own scrolls (or none) skips them.
+const kitScroll = scrolls.some((s) => s.id === 'stones-listener');
+const tKit = (name, fn) => (kitScroll ? t(name, fn) : console.log('skip', name, '(this spark has no stones-listener scroll)'));
 
 // A tiny stand-in for the game: flags, a pack of 3 slots, abilities.
 function world({ cap = 3, have = {}, flags = {}, abil = [] } = {}) {
@@ -56,7 +59,7 @@ t('effects: preflight refuses when the pack is full, and changes nothing', () =>
   const free = world(); apply([{ set: 'x' }, { give: 'crystal', n: 2 }, { toast: 'hello' }, { sound: 'pickup' }, { clear: 'x' }], free);
   assert.equal(free.pack.crystal, 2); assert.equal(free.flag('x'), undefined); assert.deepEqual(free.sounds, ['pickup']); assert.ok(free.toasts.includes('hello'));
 });
-t('dialogue: the stones, from first meeting to the gift', () => {
+tKit('dialogue: the stones, from first meeting to the gift', () => {
   const scroll = scrolls.find((s) => s.id === 'stones-listener');
   const st = world({ have: { lantern: 1 } }), d = new Dialogue(scroll, st);
   let v = d.view(); assert.equal(v.speaker, 'The Listener'); assert.match(v.lines[0], /Warm hands/);
@@ -71,7 +74,7 @@ t('dialogue: the stones, from first meeting to the gift', () => {
   // Meeting again: the gift is remembered, and the light choice is gone.
   const again = new Dialogue(scroll, st); assert.match(again.view().lines[0], /quiet now/);
 });
-t('dialogue: a full pack stops the gift and says why; no light, no option', () => {
+tKit('dialogue: a full pack stops the gift and says why; no light, no option', () => {
   const scroll = scrolls.find((s) => s.id === 'stones-listener');
   const full = world({ cap: 1, have: { lantern: 1 } }), d = new Dialogue(scroll, full);
   assert.equal(d.choose(2), false); assert.equal(d.view().notice, 'Your pack is full.');
@@ -94,6 +97,6 @@ t('notes: first read sets the flag and runs effects once; the journal keeps inde
 });
 t('shipped scrolls: places exist for every bound scroll, and notes found lying around name a nearby spot', () => {
   for (const s of scrolls) { if (s.at) assert.ok(POIS.includes(s.at)); if (s.found) assert.ok(['spawn', ...POIS].includes(s.found.near)); }
-  assert.ok(scrolls.filter((s) => s.found).length >= 2);
+  if (kitScroll) assert.ok(scrolls.filter((s) => s.found).length >= 2); // the kit's own example has found pages
 });
 console.log(`\n${n} tests passed`);
