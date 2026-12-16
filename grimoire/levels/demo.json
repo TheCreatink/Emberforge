@@ -1,0 +1,35 @@
+{
+ "_about": "A small example level: a raised terrace over a dry basin. Load it with ?level=demo. Format: docs/LEVEL.md.",
+ "world": { "size": 260, "resolution": 200, "waterLevel": -30, "heightScale": 22, "treeDensity": 0, "rockDensity": 0, "groundCover": 0, "fogDensity": 0.004, "timeOfDay": 0.3 },
+ "terrain": {
+  "base": -6, "relief": 0.6, "kind": "sand",
+  "features": [
+   { "shape": "rect", "x": 0, "z": 20, "w": 120, "d": 100, "h": 2.4, "fall": 1.5 },
+   { "shape": "circle", "x": 40, "z": 30, "r": 8, "add": -0.5, "fall": 4 }
+  ],
+  "paint": [
+   { "shape": "rect", "x": 0, "z": 20, "w": 120, "d": 100, "kind": "rock" }
+  ]
+ },
+ "spawn": { "x": -30, "z": 52, "face": [0, 20] },
+ "anchors": {},
+ "props": [
+  { "id": "shed", "model": "cottage-smith", "at": [-12, 40], "rot": 3.14159 },
+  { "model": "barrel", "at": [-20, 46], "rot": 0.4 },
+  { "model": "crate", "at": [-19, 44], "rot": 0.1 },
+  { "model": "well", "at": [20, 10], "rot": 0 },
+  { "model": "lantern", "at": [0, -26], "rot": 0 }
+ ],
+ "pois": [
+  { "id": "shed", "name": "The shed", "at": [-12, 40], "radius": 8, "prompt": "Look around the shed" },
+  { "id": "overlook", "name": "The overlook", "at": [0, -27], "radius": 6, "prompt": "Look out over the basin" }
+ ],
+ "pickups": [
+  { "id": "cell-a", "item": "scrap", "n": 1, "at": [-40, 20], "group": "cells" },
+  { "id": "cell-b", "item": "scrap", "n": 1, "at": [-10, -10], "group": "cells" },
+  { "id": "cell-c", "item": "scrap", "n": 1, "at": [30, 45], "group": "cells" },
+  { "id": "cell-d", "item": "scrap", "n": 1, "at": [45, -5], "group": "cells" },
+  { "id": "lamp-oil", "item": "herb", "n": 2, "at": [-24, 50] }
+ ],
+ "choose": [ { "group": "cells", "count": 2 } ]
+}

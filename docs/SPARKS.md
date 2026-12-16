@@ -30,10 +30,10 @@ Then create an empty repository (`TheCreatink/spark-driftwood`), push, and turn 
 ## The spark's identity: `spark.json`
 
 ```json
-{ "id": "driftwood", "title": "Driftwood", "tagline": "...", "code": false }
+{ "id": "driftwood", "title": "Driftwood", "tagline": "...", "code": false, "level": "city" }
 ```
 
-`id` keys the **save**: sparks on one GitHub Pages site share browser storage, so each spark saves under `emberforge.<id>.save` (the kit's own id, `emberforge`, keeps the original key). Player options (mouse sensitivity, volume) are shared between all sparks on purpose. `title` and `tagline` are the start card and the tab title.
+`id` keys the **save**: sparks on one GitHub Pages site share browser storage, so each spark saves under `emberforge.<id>.save` (the kit's own id, `emberforge`, keeps the original key). `level` (optional) names a hand-laid level in `grimoire/levels/` that replaces the procedural island (`docs/LEVEL.md`). Player options (mouse sensitivity, volume) are shared between all sparks on purpose. `title` and `tagline` are the start card and the tab title.
 
 ## The spark's own code
 

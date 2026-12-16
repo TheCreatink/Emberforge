@@ -41,11 +41,15 @@ async function boot() {
   const scrollIndex = await loadJSON('grimoire/scrolls/index.json');
   const scrollList = await Promise.all(scrollIndex.scrolls.map((id) => loadJSON(`grimoire/scrolls/${id}.json`)));
   const contraptions = await loadJSON('grimoire/contraptions.json');
+  // A hand-laid level replaces the procedural island: ?level=<name> or "level" in spark.json, from grimoire/levels/<name>.json.
+  const levelName = params.get('level') ?? spark.level;
+  const level = levelName ? await loadJSON(`grimoire/levels/${levelName}.json`) : null;
   const [settings, palette, items, recipes, abilities, songbook] = await Promise.all(
     ['settings', 'palette', 'items', 'recipes', 'abilities', 'songbook'].map((n) => loadJSON(`./grimoire/${n}.json`)));
   const itemDefs = clean(items), recipeDefs = clean(recipes), abilityDefs = clean(abilities);
   if (params.get('camera')) settings.camera.mode = params.get('camera');
   if (params.get('seed')) settings.world.seed = Number(params.get('seed'));
+  if (level?.world) Object.assign(settings.world, level.world); // a level sets its own size, water, light and fog
   const armoury = await new Armoury(palette).load('./grimoire/armoury/');
 
   const canvas = document.getElementById('game');
@@ -70,7 +74,7 @@ async function boot() {
   for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, wake, { capture: true });
   document.addEventListener('visibilitychange', () => (document.hidden ? bard.suspend() : bard.resume()));
   const hud = new Hud(document.getElementById('hud'), { title: spark.title, tagline: spark.tagline });
-  const world = new World({ settings, palette, armoury, items: itemDefs, scrolls: scrollList, contraptions });
+  const world = new World({ settings, palette, armoury, items: itemDefs, scrolls: scrollList, contraptions, level });
   const player = new Player(settings);
   const rig = new CameraRig(camera, settings);
   const avatar = armoury.build('wanderer');
