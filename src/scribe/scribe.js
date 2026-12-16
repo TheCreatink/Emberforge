@@ -117,6 +117,33 @@ export class Scribe {
 }
 
 // ---- checking the data ----
+/** Problems in a condition list, pushed onto `errors`. `ctx`: { items, abilities } objects (optional). */
+export function checkConds(c, where, ctx = {}, errors = []) {
+  const items = new Set(Object.keys(ctx.items ?? {})), abilities = new Set(Object.keys(ctx.abilities ?? {}));
+  for (const x of [].concat(c ?? [])) {
+    const keys = Object.keys(x).filter((k) => COND_KEYS.includes(k));
+    if (keys.length !== 1 || Object.keys(x).some((k) => !COND_KEYS.includes(k) && k !== 'n')) { errors.push(`${where}: a condition needs exactly one of ${COND_KEYS.join(', ')} (got ${JSON.stringify(x)})`); continue; }
+    const k = keys[0];
+    if ((k === 'has' || k === 'lacks') && ctx.items && !items.has(x[k])) errors.push(`${where}: no item called "${x[k]}"`);
+    if (k === 'ability' && ctx.abilities && !abilities.has(x.ability)) errors.push(`${where}: no ability called "${x.ability}"`);
+    if (k === 'not') checkConds(x.not, where, ctx, errors);
+    if (k === 'any') checkConds(x.any, where, ctx, errors);
+  }
+  return errors;
+}
+
+/** Problems in an effect list, pushed onto `errors`. */
+export function checkEffects(e, where, ctx = {}, errors = []) {
+  const items = new Set(Object.keys(ctx.items ?? {}));
+  for (const x of [].concat(e ?? [])) {
+    const keys = Object.keys(x).filter((k) => EFFECT_KEYS.includes(k));
+    if (keys.length !== 1 || Object.keys(x).some((k) => !EFFECT_KEYS.includes(k) && k !== 'n')) { errors.push(`${where}: an effect needs exactly one of ${EFFECT_KEYS.join(', ')} (got ${JSON.stringify(x)})`); continue; }
+    const k = keys[0];
+    if ((k === 'give' || k === 'take') && ctx.items && !items.has(x[k])) errors.push(`${where}: no item called "${x[k]}"`);
+  }
+  return errors;
+}
+
 /** Returns { errors, warnings } for a list of scrolls. `ctx`: { items, abilities, pois } (id lists or objects). */
 export function checkScrolls(list, ctx = {}) {
   const errors = [], warnings = [];
@@ -125,25 +152,8 @@ export function checkScrolls(list, ctx = {}) {
   const text = (v) => typeof v === 'string' ? v.trim().length > 0 : Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'string' && x.trim().length > 0);
   const len = (v) => [].concat(v).join(' ').length;
 
-  const condIssues = (c, where) => {
-    for (const x of [].concat(c ?? [])) {
-      const keys = Object.keys(x).filter((k) => COND_KEYS.includes(k));
-      if (keys.length !== 1 || Object.keys(x).some((k) => !COND_KEYS.includes(k) && k !== 'n')) { errors.push(`${where}: a condition needs exactly one of ${COND_KEYS.join(', ')} (got ${JSON.stringify(x)})`); continue; }
-      const k = keys[0];
-      if ((k === 'has' || k === 'lacks') && ctx.items && !items.has(x[k])) errors.push(`${where}: no item called "${x[k]}"`);
-      if (k === 'ability' && ctx.abilities && !abilities.has(x.ability)) errors.push(`${where}: no ability called "${x.ability}"`);
-      if (k === 'not') condIssues(x.not, where);
-      if (k === 'any') condIssues(x.any, where);
-    }
-  };
-  const effIssues = (e, where) => {
-    for (const x of [].concat(e ?? [])) {
-      const keys = Object.keys(x).filter((k) => EFFECT_KEYS.includes(k));
-      if (keys.length !== 1 || Object.keys(x).some((k) => !EFFECT_KEYS.includes(k) && k !== 'n')) { errors.push(`${where}: an effect needs exactly one of ${EFFECT_KEYS.join(', ')} (got ${JSON.stringify(x)})`); continue; }
-      const k = keys[0];
-      if ((k === 'give' || k === 'take') && ctx.items && !items.has(x[k])) errors.push(`${where}: no item called "${x[k]}"`);
-    }
-  };
+  const condIssues = (c, where) => checkConds(c, where, ctx, errors);
+  const effIssues = (e, where) => checkEffects(e, where, ctx, errors);
 
   for (const s of list) {
     const w = `scroll "${s.id}"`;

@@ -1,0 +1,29 @@
+{
+ "_about": "Puzzles for the Artificer. See docs/ARTIFICER.md. Positions are [x, z] metres in the anchor's own frame (+z is the way the anchor faces).",
+ "arch-gate": {
+  "name": "The sealed arch",
+  "place": { "anchor": "rock-arch", "clear": 5 },
+  "elements": [
+   { "id": "seal", "type": "lock", "model": "lock-pedestal", "at": [0, 3.6], "needs": [{ "has": "lantern" }],
+     "prompt": "Offer your light to the socket", "doneText": "The socket is warm. Its rune has woken.",
+     "failText": "A socket, shaped for something that holds a flame.", "okText": "The rune answers your lantern.", "sounds": { "on": "lock-click" } },
+   { "id": "plate-w", "type": "plate", "model": "rune-plate", "at": [-3.4, 2.4], "linger": 5, "sounds": { "on": "plate-down", "off": "plate-up" } },
+   { "id": "plate-e", "type": "plate", "model": "rune-plate", "at": [3.4, 2.4], "linger": 5, "sounds": { "on": "plate-down", "off": "plate-up" } },
+   { "id": "gate", "type": "door", "model": "stone-gate", "at": [0, 0], "snap": "anchor", "move": [0, -2.7, 0], "speed": 1.4,
+     "when": { "all": ["seal", "plate-w", "plate-e"] }, "publish": "arch-gate-open", "sounds": { "on": "gate-open", "off": "gate-close" } },
+   { "id": "beyond", "type": "zone", "at": [0, -3.2], "radius": 2.4 }
+  ],
+  "rules": [
+   { "id": "found", "when": "beyond", "once": true, "do": [ { "give": "tonic" }, { "toast": "Behind the arch, a stoppered flask on a flat stone." }, { "sound": "solved" } ] }
+  ]
+ },
+ "altar-flame": {
+  "name": "The altar flame",
+  "place": { "anchor": "stones", "clear": 0 },
+  "elements": [
+   { "id": "pillar", "type": "switch", "model": "rune-pillar", "at": [3.2, 2.6], "mode": "toggle",
+     "prompt": "Touch the rune", "onText": "The rune warms. Across the circle, a flame catches.", "offText": "The rune cools. The flame gutters out.", "sounds": { "on": "switch", "off": "switch" } },
+   { "id": "flame", "type": "lamp", "model": "brazier", "at": [-3.2, 2.6], "when": "pillar", "publish": "altar-lit" }
+  ]
+ }
+}

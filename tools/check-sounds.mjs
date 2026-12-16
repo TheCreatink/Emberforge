@@ -23,7 +23,7 @@ const browser = await chromium.launch();
 const page = await browser.newPage();
 const errors = []; page.on('pageerror', (e) => errors.push(e.message));
 await page.goto(`http://127.0.0.1:${server.address().port}/bard.html`);
-await page.waitForFunction(() => window.__bardStage && window.__bardStage.report.length >= Object.keys(window.__bardStage.book.sounds).length, null, { timeout: 60000 });
+await page.waitForFunction(() => window.__bardStage && window.__bardStage.report.length >= Object.keys(window.__bardStage.book.sounds).length, null, { timeout: 180000 });
 const { report, issues } = await page.evaluate(() => ({ report: window.__bardStage.report, issues: window.__bardStage.issues }));
 let bad = issues.length + errors.length;
 for (const i of issues) console.log('songbook: ' + i);

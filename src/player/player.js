@@ -105,6 +105,7 @@ export class Player {
 
     // Prop collisions: push out of circles
     for (const c of world.nearbyColliders(this.pos.x, this.pos.z)) {
+      if (c.off) continue;                                             // a door that is open
       if (c.top !== undefined && this.pos.y >= c.top - 0.1) continue; // above a low obstacle: walk over it
       const dx = this.pos.x - c.x, dz = this.pos.z - c.z, d = Math.hypot(dx, dz), min = c.r + P.radius;
       if (d < min && d > 1e-4) { this.pos.x = c.x + (dx / d) * min; this.pos.z = c.z + (dz / d) * min; }
