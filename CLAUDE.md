@@ -11,7 +11,7 @@ This repository is a browser-based kit for building small 3D first-person explor
 - **Grimoire**: the folder of data definitions (`grimoire/`).
 - **Armoury**: the library of approved models (`grimoire/armoury/`).
 - **Bench** and **Blacksmith**: the quick-blockout and the detailed model builders.
-- **Hearth**: the pause and settings menu. **Bard**: sound. **Scribe**: notes and dialogue (to come). **Artificer**: switches, doors and puzzles (to come).
+- **Hearth**: the pause and settings menu. **Bard**: sound. **Scribe**: notes, dialogue and the journal. **Artificer**: switches, doors and puzzles (to come).
 
 ## Rules of the house
 
@@ -75,6 +75,10 @@ The pause menu (`src/ui/pause.js`) opens whenever the mouse is released after pl
 ## Sound (the Bard)
 
 Format: `docs/SOUND.md`. Sounds are data in `grimoire/songbook.json`; the code is `src/bard/`. A new sound needs an entry in `sounds` and, if the game should play it by itself, an entry in `surfaces`, `events`, `ambience` or `emitters`. Every ability needs an `ability-<id>` sound. Run `node tools/test-bard.mjs` and `node tools/check-sounds.mjs` after any change. **You cannot hear.** Say plainly that levels and shapes were measured and not listened to, and point the director to `bard.html` to judge. Balance sounds by the peak the Stage shows (about -14 dB for footsteps, quieter for ambience), not by guessing.
+
+## Notes and dialogue (the Scribe)
+
+Format: `docs/SCRIBE.md`. Scrolls are data in `grimoire/scrolls/` (list the id in `index.json`). Conditions and effects use world flags, the pack and abilities, so a conversation can open a door, and a puzzle can read what was said: set a flag in `do`, test it with `game.flags`. Run `node tools/test-scribe.mjs` after any change. It checks structure, not quality: read new scrolls in the game and say plainly that the writing is a draft for the director. Never make a scroll the only way to learn something required; a hint in a note should also be findable by playing.
 
 ## Links
 

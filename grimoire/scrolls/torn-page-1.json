@@ -1,0 +1,17 @@
+{
+ "id": "torn-page-1",
+ "type": "note",
+ "style": "paper",
+ "found": {
+  "near": "spawn",
+  "range": [
+   10,
+   32
+  ]
+ },
+ "title": "Torn page",
+ "text": [
+  "Hold F and the wheel opens. Whatever you point at when you let go is in your hand.",
+  "I keep the scanner close and the tonic on the far side, where I will not drink it by mistake."
+ ]
+}

@@ -8,6 +8,7 @@ export const KEY_ROWS = [
   [['F'], 'Hold to open the wheel, release to pick'],
   [['1', '-', '8'], 'Pick a slot (or scroll)'],
   [['I'], 'Pack, crafting, wheel setup'],
+  [['J'], 'Journal (notes you have read)'],
   [['V'], 'Change camera'],
   [['Tab'], 'Tuning panel'],
   [['Esc'], 'Pause and settings'],

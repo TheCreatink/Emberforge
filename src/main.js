@@ -12,6 +12,8 @@ import { GameUi } from './ui/gameui.js';
 import { ScanLayer } from './ui/scan.js';
 import { PauseMenu } from './ui/pause.js';
 import { Bard } from './bard/bard.js';
+import { Scribe } from './scribe/scribe.js';
+import { ScrollUI } from './ui/scroll.js';
 import { defaultPrefs, loadPrefs, savePrefs, applyPrefs } from './core/prefs.js';
 
 const params = new URLSearchParams(location.search);
@@ -27,6 +29,8 @@ async function loadJSON(path) {
 const clean = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith('_')));
 
 async function boot() {
+  const scrollIndex = await loadJSON('grimoire/scrolls/index.json');
+  const scrollList = await Promise.all(scrollIndex.scrolls.map((id) => loadJSON(`grimoire/scrolls/${id}.json`)));
   const [settings, palette, items, recipes, abilities, songbook] = await Promise.all(
     ['settings', 'palette', 'items', 'recipes', 'abilities', 'songbook'].map((n) => loadJSON(`./grimoire/${n}.json`)));
   const itemDefs = clean(items), recipeDefs = clean(recipes), abilityDefs = clean(abilities);
@@ -56,7 +60,7 @@ async function boot() {
   for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, wake, { capture: true });
   document.addEventListener('visibilitychange', () => (document.hidden ? bard.suspend() : bard.resume()));
   const hud = new Hud(document.getElementById('hud'));
-  const world = new World({ settings, palette, armoury, items: itemDefs });
+  const world = new World({ settings, palette, armoury, items: itemDefs, scrolls: scrollList });
   const player = new Player(settings);
   const rig = new CameraRig(camera, settings);
   const avatar = armoury.build('wanderer');
@@ -137,16 +141,18 @@ async function boot() {
   }
   addEventListener('keydown', (e) => {
     if (paused) { if (e.code === 'Escape' && !e.repeat) setPause(false); return; }
+    if (scrollOpen) return;
     if (e.code === 'Tab') { e.preventDefault(); if (!invOpen) setPanel(!panelOpen); }
     else if (e.code === 'KeyI' && !e.repeat && !panelOpen) setInventory(!invOpen);
+    else if (e.code === 'KeyJ' && !e.repeat && !panelOpen && !invOpen) openJournal();
     else if (e.code === 'Escape' && invOpen) setInventory(false);
     else if (e.code === 'Escape' && !e.repeat && !panelOpen && !input.locked && started) setPause(true);
   });
   hud.overlay.addEventListener('click', () => { input.lock(); if (!autostart) hud.showOverlay(false); });
-  canvas.addEventListener('click', () => { if (!input.locked && !panelOpen && !invOpen && !paused) input.lock(); });
+  canvas.addEventListener('click', () => { if (!input.locked && !panelOpen && !invOpen && !paused && !scrollOpen) input.lock(); });
   input.onLockChange = (locked) => {
     if (locked) { started = true; hud.showOverlay(false); if (paused) setPause(false); return; }
-    if (panelOpen || invOpen || paused) return;
+    if (panelOpen || invOpen || paused || scrollOpen) return;
     if (started && !autostart) setPause(true); else hud.showOverlay(!autostart);
   };
   if (autostart) hud.showOverlay(false);
@@ -169,6 +175,32 @@ async function boot() {
     }
     return best;
   }
+  // The Scribe: notes, conversations and the journal. `scribeState` is how scrolls see and change the game.
+  const scribeState = {
+    flag: (id) => game.flags[id], setFlag: (id, v) => { if (v) game.flags[id] = true; else delete game.flags[id]; },
+    has: (id, n = 1) => game.inventory.has(id, n), fits: (id, n = 1) => game.inventory.fits(id, n),
+    give: (id, n = 1) => game.inventory.add(id, n), take: (id, n = 1) => game.inventory.remove(id, n),
+    ability: (id) => game.hasAbility(id), toast: (t) => hud.toast(t, 2200), sound: (name) => (bard.book.events[name] ? bard.event(name) : bard.play(name)),
+    itemName: (id) => itemDefs[id]?.name ?? id,
+  };
+  const scribe = new Scribe(scrollList, scribeState);
+  let scrollOpen = false;
+  const scrollUi = new ScrollUI(document.getElementById('hud'), { onClose: () => closeScroll() });
+  function beginScroll() { scrollOpen = true; input.enabled = false; input.unlock(); hud.showOverlay(false); bard.event('uiOpen'); }
+  function openScroll(id) {
+    if (scrollOpen || paused || panelOpen || invOpen) return;
+    const r = scribe.open(id); if (!r) return;
+    beginScroll();
+    if (r.kind === 'note') scrollUi.showNote(r.scroll, { firstRead: r.firstRead }); else scrollUi.showDialogue(r.dialogue);
+  }
+  function openJournal() { if (scrollOpen || paused || panelOpen || invOpen) return; beginScroll(); scrollUi.showJournal(scribe.journal()); }
+  function closeScroll() {
+    if (!scrollOpen) return;
+    scrollUi.hide(); scrollOpen = false; input.enabled = true; bard.event('uiClose');
+    if (!autostart) input.lock();
+    save();
+  }
+
   const interactions = {
     'ember-shrine': () => { player.stamina = settings.player.maxStamina; hud.toast('The shrine glows. Stamina restored.'); bard.event('shrine'); },
     'stones': () => hud.toast('Seven stones lean in around a low altar. One rune on each glows a faint orange.'),
@@ -199,6 +231,7 @@ async function boot() {
     for (const p of world.pickups) {
       if (game.flags[p.flag]) continue;
       if (Math.hypot(p.pos.x - player.pos.x, p.pos.z - player.pos.z) > 1.5 || Math.abs(p.pos.y - (player.pos.y + 1)) > 1.8) continue;
+      if (p.scroll) { if (scrollOpen || paused || panelOpen || invOpen) continue; game.flags[p.flag] = true; p.mesh.visible = false; bard.event('pickup'); openScroll(p.scroll); continue; }
       const r = game.collect(p.flag, p.item, p.n);
       if (r.ok) { p.mesh.visible = false; hud.toast(`+${r.got} ${itemDefs[p.item].name}`, 1500); bard.event('pickup'); }
       else if (r.msg && time > fullToast) { fullToast = time + 3; hud.toast(r.msg, 1500); }
@@ -234,8 +267,8 @@ async function boot() {
     player.update(game.wheelOpen ? wdt : dt, input, world, rig.mode);
     collectNearby();
     const poi = nearestPoi();
-    hud.setPrompt(poi && input.enabled ? poi.prompt : '');
-    if (poi && input.wasPressed('KeyE')) interactions[poi.id]?.();
+    hud.setPrompt(poi && input.enabled ? (scribe.at(poi.id)?.prompt ?? poi.prompt) : '');
+    if (poi && input.wasPressed('KeyE')) { const s = scribe.at(poi.id); if (s) openScroll(s.id); else interactions[poi.id]?.(); }
 
     world.update(time);
     world.followSun(player.pos);
@@ -264,7 +297,7 @@ async function boot() {
   requestAnimationFrame(frame);
 
   // Handy for tinkering in the browser console, and used by tests.
-  window.emberforge = { bard, settings, palette, armoury, world, player, rig, camera, renderer, input, hud, game, ui, useActive };
+  window.emberforge = { scribe, openScroll, bard, settings, palette, armoury, world, player, rig, camera, renderer, input, hud, game, ui, useActive };
   document.getElementById('loading')?.remove();
 }
 

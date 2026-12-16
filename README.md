@@ -61,6 +61,8 @@ Useful URL options:
 
 - **The Bard** (new): sound, made in the browser from `grimoire/songbook.json` with no audio files. Footsteps that change with the ground (grass, sand, rock, snow, wood, shallows, swimming), jump and landing, pick-up, crafting, menu and ability sounds, wind, sea and birdsong that follow where you are, and a shrine hum, campfire crackle and standing-stone hum that you hear in 3D as you walk up to them. **Bard's Stage** (`bard.html`) plays every sound and measures it. Format: `docs/SOUND.md`.
 
+- **The Scribe** (new): notes and conversations written as data in `grimoire/scrolls/`. Read a note at a place (the hamlet's ledger, the ruin's log) or find torn pages lying about; press **J** for the **journal** of notes you have read. Talk to the standing stones: branching choices that can depend on your pack, flags and abilities, and can give items or set flags. Format: `docs/SCRIBE.md`.
+
 ## What was in 0.4
 
 - **Blacksmith** (new): a stronger model builder for hero pieces, on top of the same format. Procedural textures (plaster, planks, stone, shingles, grain, moss, metal) from `grimoire/materials.json`, bevelled boxes, spun and extruded shapes, real door and window openings (`cuts`), hand-made wobble, mud at the base. `cottage-smith` is the first model: a timber-framed cottage with recessed windows, shutters, flower boxes, a lantern and a woodpile. The Bench stays for fast blockouts. See `docs/MODEL-FORMAT.md`.
