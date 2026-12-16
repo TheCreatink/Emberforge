@@ -128,3 +128,40 @@ kbd { display: inline-block; min-width: 24px; padding: 2px 7px; margin-right: 3p
 #pause .danger { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--panel-edge); }
 #pause .confirm { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-dim); }
 @media (max-width: 520px) { #pause .row { grid-template-columns: 1fr 100px 40px; } }
+
+/* ---- notes, conversations and the journal ---- */
+#scroll { position: absolute; inset: 0; display: grid; padding: 16px; overflow: auto; pointer-events: auto !important; background: rgba(12, 6, 3, 0.5); }
+#scroll.is-note { place-items: center; }
+#scroll.is-talk { align-items: end; justify-items: center; background: linear-gradient(to top, rgba(12, 6, 3, 0.65), rgba(12, 6, 3, 0) 60%); }
+#scroll button { font: inherit; font-size: 15px; border-radius: 8px; cursor: pointer; }
+#scroll button:focus-visible { outline: 2px solid var(--ember-soft); outline-offset: 2px; }
+#scroll .primary { padding: 8px 18px; background: var(--ember); border: 1px solid var(--ember); color: #2a1206; font-weight: 700; }
+#scroll .primary:hover { background: var(--ember-soft); }
+#scroll .sheet { width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 26px 30px 20px; border-radius: 6px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5); line-height: 1.55; }
+#scroll .sheet.journal { width: min(760px, 100%); }
+#scroll .sheet h2 { margin: 0 0 14px; font-size: 22px; font-family: Georgia, "Times New Roman", serif; letter-spacing: 0.01em; }
+#scroll .sheet h2 small { margin-left: 10px; font: 12px ui-sans-serif, system-ui, sans-serif; opacity: 0.65; }
+#scroll .sheet h3 { margin: 0 0 8px; font-family: Georgia, "Times New Roman", serif; font-size: 18px; }
+#scroll .sheet .body { font-family: Georgia, "Times New Roman", serif; font-size: 17px; }
+#scroll .sheet .body p { margin: 0 0 12px; max-width: 62ch; }
+#scroll .sheet footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; }
+#scroll .sheet .added { font: 12px ui-sans-serif, system-ui, sans-serif; opacity: 0.7; }
+#scroll .paper { background: #efe0c2; color: #3a2a18; border: 1px solid #c9b48a; }
+#scroll .stone { background: #8d8a82; color: #2a2825; border: 1px solid #6c6962; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.25); letter-spacing: 0.02em; }
+#scroll .sign { background: #8a6038; color: #2b1a0c; border: 1px solid #5f3f20; }
+#scroll .muted { opacity: 0.65; }
+#scroll .jcols { display: grid; grid-template-columns: 200px 1fr; gap: 18px; min-height: 160px; }
+#scroll .jlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; align-content: start; }
+#scroll .jlist button { width: 100%; text-align: left; padding: 7px 10px; border: 1px solid transparent; background: transparent; color: inherit; font-family: Georgia, serif; font-size: 15px; }
+#scroll .jlist button:hover { background: rgba(58, 42, 24, 0.12); }
+#scroll .jlist button.sel { background: rgba(58, 42, 24, 0.2); border-color: rgba(58, 42, 24, 0.35); font-weight: 700; }
+#scroll .talk { width: min(720px, 100%); margin-bottom: 18px; padding: 18px 24px 16px; border-radius: 12px; background: var(--panel); border: 1px solid var(--panel-edge); backdrop-filter: blur(6px); }
+#scroll .who { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ember-soft); margin-bottom: 6px; }
+#scroll .lines p { margin: 0 0 8px; font-family: Georgia, "Times New Roman", serif; font-size: 18px; line-height: 1.5; color: var(--ink); }
+#scroll .notice { margin: 4px 0 8px; font-size: 13px; color: #ffb3a0; }
+#scroll .choices { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
+#scroll .choices button { width: 100%; text-align: left; padding: 9px 12px; border: 1px solid var(--panel-edge); background: rgba(255, 244, 230, 0.07); color: var(--ink); }
+#scroll .choices button:hover { background: rgba(255, 244, 230, 0.16); }
+#scroll kbd { display: inline-block; min-width: 1.5em; margin-right: 10px; padding: 0 5px; text-align: center; border-radius: 4px; border: 1px solid var(--panel-edge); font: 12px ui-monospace, monospace; color: var(--ember-soft); }
+#scroll .talk .primary { margin-top: 12px; }
+@media (max-width: 560px) { #scroll .jcols { grid-template-columns: 1fr; } #scroll .sheet { padding: 20px 18px 16px; } }

@@ -1,0 +1,17 @@
+{
+ "id": "stone-fragment",
+ "type": "note",
+ "style": "stone",
+ "found": {
+  "near": "stones",
+  "range": [
+   11,
+   26
+  ]
+ },
+ "title": "A carved fragment",
+ "text": [
+  "Seven stand. One sleeps.",
+  "The altar remembers the hand that lit it."
+ ]
+}

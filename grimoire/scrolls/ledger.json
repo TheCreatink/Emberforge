@@ -1,0 +1,13 @@
+{
+ "id": "ledger",
+ "type": "note",
+ "style": "paper",
+ "at": "hamlet",
+ "prompt": "Read the ledger on the table",
+ "title": "Ferryman's ledger",
+ "text": [
+  "Fourth day of the long dry. Three crates of lamp oil across, none back. The tide keeps its own books.",
+  "Eleventh. Still no word from the Hall on the hill. Their panels used to hum so loud you could hear them from the jetty. Now only the wind.",
+  "Last entry. The key to the tower went up with the keeper. Tell whoever comes: it is on the upper floor of the Hall. Mind the third stair."
+ ]
+}

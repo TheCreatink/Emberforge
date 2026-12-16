@@ -3,6 +3,8 @@ import * as THREE from '../../vendor/three.module.js';
 import { Terrain } from './terrain.js';
 import { mulberry32, smoothstep } from '../core/noise.js';
 
+const hashStr = (str) => { let h = 2166136261; for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) % 100000; };
+
 const skyVert = `
 varying vec3 vDir;
 void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
@@ -20,7 +22,8 @@ void main(){
 }`;
 
 export class World {
-  constructor({ settings, palette, armoury, items = {} }) {
+  constructor({ settings, palette, armoury, items = {}, scrolls = [] }) {
+    this.scrolls = scrolls; // notes that may lie around the island (their `found` field)
     this.settings = settings;
     this.items = items; // item definitions, used to colour pickups
     this.palette = palette;
@@ -127,6 +130,7 @@ export class World {
     this.placeOutcrops();
     this.placeGroundCover();
     this.placePickups();
+    this.placeFoundNotes();
   }
 
   addSite(id, rand, o) {
@@ -283,9 +287,29 @@ export class World {
     }
   }
 
-  addPickup(flag, item, n, x, y, z, special = false) {
+  /** Notes that lie around the island (a scroll's `found: { near, range }`), each with its own random stream. */
+  placeFoundNotes() {
+    const w = this.settings.world, spots = { spawn: this.spawn };
+    for (const poi of this.pois) spots[poi.id] = poi.pos;
+    this.scrolls.filter((s) => s.found).forEach((s) => {
+      const c = spots[s.found.near]; if (!c) return;
+      const rand = mulberry32(w.seed * 31 + 951 + hashStr(s.id));
+      const t = this.terrain, wl = w.waterLevel;
+      for (let tries = 0; tries < 80; tries++) {
+        const a = rand() * Math.PI * 2, d = s.found.range[0] + rand() * (s.found.range[1] - s.found.range[0]), x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d;
+        if (Math.hypot(x, z) > w.size / 2 - 4) continue;
+        const h = t.heightAt(x, z);
+        if (h < wl + 0.8 || t.normalAt(x, z).y < 0.9 || this.nearbyColliders(x, z).some((k) => Math.hypot(x - k.x, z - k.z) < k.r + 1.0)) continue;
+        const p = this.addPickup(`${w.seed}:note:${s.id}`, null, 1, x, h + 0.7, z, false, '#f2e3bf');
+        p.scroll = s.id; p.mesh.scale.set(1.5, 0.15, 1.1); // a flat glowing page
+        return;
+      }
+    });
+  }
+
+  addPickup(flag, item, n, x, y, z, special = false, color = null) {
     const def = this.items?.[item];
-    const col = this.palette[def?.color] ?? def?.color ?? '#ffd9a0';
+    const col = color ?? this.palette[def?.color] ?? def?.color ?? '#ffd9a0';
     const geo = special ? new THREE.OctahedronGeometry(0.34, 0) : new THREE.IcosahedronGeometry(0.22, 0);
     const mat = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: special ? 1.1 : 0.7, flatShading: true, roughness: 0.6 });
     const mesh = new THREE.Mesh(geo, mat);

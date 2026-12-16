@@ -1,0 +1,11 @@
+{
+ "_about": "The Scribe's library. Each id is a file in this folder. Format: docs/SCRIBE.md. Order here is the order of the journal.",
+ "scrolls": [
+  "ledger",
+  "ruin-log",
+  "torn-page-1",
+  "torn-page-2",
+  "stone-fragment",
+  "stones-listener"
+ ]
+}

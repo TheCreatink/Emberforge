@@ -1,0 +1,86 @@
+{
+ "id": "stones-listener",
+ "type": "dialogue",
+ "at": "stones",
+ "prompt": "Speak with the stones",
+ "speaker": "The Listener",
+ "start": [
+  {
+   "if": [
+    {
+     "flag": "stones-gift"
+    }
+   ],
+   "node": "return"
+  },
+  {
+   "node": "hello"
+  }
+ ],
+ "nodes": {
+  "hello": {
+   "say": "…Warm hands. You came on foot, and quietly. Few do.",
+   "choices": [
+    {
+     "text": "Who is speaking?",
+     "next": "who"
+    },
+    {
+     "text": "What is this place?",
+     "next": "place"
+    },
+    {
+     "text": "I brought a light.",
+     "if": [
+      {
+       "has": "lantern"
+      },
+      {
+       "noFlag": "stones-gift"
+      }
+     ],
+     "next": "light"
+    },
+    {
+     "text": "Leave quietly."
+    }
+   ]
+  },
+  "who": {
+   "say": "Whoever sat here last, and the one before. The stones keep what is said near them. I am the keeping.",
+   "next": "hello"
+  },
+  "place": {
+   "say": [
+    "A place for listening. The Hall tended it once.",
+    "The shrine keeps your strength. The tower keeps what the keeper left. Everything here was set down carefully, by someone who meant to come back."
+   ],
+   "next": "hello"
+  },
+  "light": {
+   "say": "Ah. A flame you carry yourself. Then take what the last visitor left. They would have wanted it kept warm.",
+   "do": [
+    {
+     "give": "crystal",
+     "n": 1
+    },
+    {
+     "set": "stones-gift"
+    }
+   ],
+   "next": "return"
+  },
+  "return": {
+   "say": "The stones are quiet now. Stay a while, if you like.",
+   "choices": [
+    {
+     "text": "What is this place?",
+     "next": "place"
+    },
+    {
+     "text": "Leave quietly."
+    }
+   ]
+  }
+ }
+}

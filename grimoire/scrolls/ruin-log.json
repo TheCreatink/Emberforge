@@ -1,0 +1,13 @@
+{
+ "id": "ruin-log",
+ "type": "note",
+ "style": "paper",
+ "at": "ruin",
+ "prompt": "Read the keeper's log",
+ "title": "Keeper's maintenance log",
+ "text": [
+  "Panel rows 1 to 6: clean. Row 7: moss again. Row 8: a bird has moved in. Leaving her be.",
+  "The stones to the south sing at dusk now. It is not the wind. The hum has a pitch, a low G, and it follows me when I walk.",
+  "If I do not come back: carry a light to the stones and speak plainly. They are kind to those who bring one."
+ ]
+}
