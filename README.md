@@ -35,6 +35,7 @@ Useful URL options:
 | `?seed=42` | Generate a different island |
 | `?stats` | Show fps, triangle count and position |
 | `?autostart` | Skip the click-to-play screen (testing) |
+| `?quality=low` | Graphics quality for this visit: `low`, `medium` or `high` (see `docs/KILN.md`) |
 
 ## Controls
 
@@ -56,6 +57,8 @@ Useful URL options:
 | Esc | Pause and settings (the Hearth) |
 
 ## What is in 0.5 (kit systems)
+
+- **The Kiln** (new): light and look. The sky lights the scene (image-based light), surfaces are physically based (flat shading kept), and on Medium and High a post chain adds sun haze, bloom and a colour grade, with ambient occlusion on High. Players pick **Graphics: Low, Medium or High** in the pause menu; a spark tunes its look in `grimoire/settings.json` under `render`, live under **Tab > Kiln**. Format: `docs/KILN.md`.
 
 - **The Hearth** (new): the pause and settings menu: press **Esc** (or lose focus) to pause. The world freezes. Mouse sensitivity, field of view, head bob, volume, invert look and a frame-rate counter are kept in your browser (`emberforge.prefs`), apart from the saved game, so erasing progress keeps your options. Defaults come from `grimoire/settings.json`; the controls list lives in `src/ui/keys.js`. The volume slider is stored and applied to `settings.audio.master`, ready for the sound system (it does nothing yet). `?pause` opens the menu on load (for tests).
 
@@ -136,13 +139,14 @@ src/
   forge/forge.js      turns armoury JSON into flat-shaded meshes, and validates it
   forge/smith.js      Blacksmith shapes: bevel, cut box, lathe, extrude, wobble
   forge/textures.js   procedural texture painters
+  kiln/               the Kiln: sky light, post-processing (kiln.js) and its rules (plan.js, tested)
   world/              terrain, hand-laid levels (level.js) and world assembly (sky, light, props, landmarks)
   player/             player controller and the camera rig
   bench/              Forge Bench
   artificer/          puzzle rules (artificer.js, tested) and in-game placement (runtime.js)
   game/               inventory, abilities, effects, save/load (no rendering; tested by tools/test-game.mjs)
   ui/                 HUD, pack, wheel, tuning panel, styles
-vendor/               Three.js and lil-gui, included so there is no CDN dependency
+vendor/               Three.js (with its post-processing passes under jsm/) and lil-gui, included so there is no CDN dependency
 ```
 
 ## Tuning workflow
