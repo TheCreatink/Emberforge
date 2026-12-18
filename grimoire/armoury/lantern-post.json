@@ -1,0 +1,38 @@
+{
+  "name": "Lantern post",
+  "about": "An old wooden street lantern on a post. Imported glTF (CC0), the kit's example of a real art asset.",
+  "import": {
+    "file": "assets/kit/models/lantern.glb",
+    "scale": 0.11,
+    "rotY": 0
+  },
+  "credit": {
+    "title": "Lantern",
+    "author": "sbtron (Microsoft)",
+    "licence": "CC0-1.0",
+    "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Lantern",
+    "changes": "Textures resized to 1024 px and re-encoded (JPEG where there is no alpha)."
+  },
+  "colliders": [
+    {
+      "pos": [
+        0,
+        0
+      ],
+      "radius": 0.28
+    }
+  ],
+  "lights": [
+    {
+      "pos": [
+        1.05,
+        1.85,
+        0
+      ],
+      "color": "ember",
+      "intensity": 4,
+      "distance": 9,
+      "flicker": 0.1
+    }
+  ]
+}

@@ -17,6 +17,7 @@
   { "id": "shed", "model": "cottage-smith", "at": [-12, 40], "rot": 3.14159 },
   { "model": "barrel", "at": [-20, 46], "rot": 0.4 },
   { "model": "crate", "at": [-19, 44], "rot": 0.1 },
+  { "model": "lantern-post", "at": [-22, 47], "rot": 2.2 },
   { "model": "well", "at": [20, 10], "rot": 0 },
   { "model": "lantern", "at": [0, -26], "rot": 0 }
  ],
