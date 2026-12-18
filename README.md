@@ -7,6 +7,7 @@
 | Play the game | https://thecreatink.github.io/Emberforge/ |
 | Forge Bench (model viewer and editor) | https://thecreatink.github.io/Emberforge/forge.html |
 | Bench: the solarpunk ruin | https://thecreatink.github.io/Emberforge/forge.html?model=solarpunk-ruin |
+| Bench: an imported model (the lantern post) | https://thecreatink.github.io/Emberforge/forge.html?model=lantern-post |
 | Bard's Stage (hear every sound) | https://thecreatink.github.io/Emberforge/bard.html |
 | Repository | https://github.com/TheCreatink/Emberforge |
 
@@ -58,6 +59,7 @@ Useful URL options:
 
 ## What is in 0.5 (kit systems)
 
+- **Imported models** (new): real 3D art in the armoury. A model can point at a glTF file (`.glb`) made in Blender or taken from a CC0 pack, with a scale, a turn and a required credit; colliders and lights work as usual, the Bench shows it, and the validator measures it without a browser. Example: the CC0 lantern post in the demo level (`?level=demo`). Format: `docs/IMPORTED.md`.
 - **The Kiln** (new): light and look. The sky lights the scene (image-based light), surfaces are physically based (flat shading kept), and on Medium and High a post chain adds sun haze, bloom and a colour grade, with ambient occlusion on High. Players pick **Graphics: Low, Medium or High** in the pause menu; a spark tunes its look in `grimoire/settings.json` under `render`, live under **Tab > Kiln**. Format: `docs/KILN.md`.
 
 - **The Hearth** (new): the pause and settings menu: press **Esc** (or lose focus) to pause. The world freezes. Mouse sensitivity, field of view, head bob, volume, invert look and a frame-rate counter are kept in your browser (`emberforge.prefs`), apart from the saved game, so erasing progress keeps your options. Defaults come from `grimoire/settings.json`; the controls list lives in `src/ui/keys.js`. The volume slider is stored and applied to `settings.audio.master`, ready for the sound system (it does nothing yet). `?pause` opens the menu on load (for tests).
@@ -139,6 +141,7 @@ src/
   forge/forge.js      turns armoury JSON into flat-shaded meshes, and validates it
   forge/smith.js      Blacksmith shapes: bevel, cut box, lathe, extrude, wobble
   forge/textures.js   procedural texture painters
+  forge/imported.js   imported glTF models: bounds, placement and checks
   kiln/               the Kiln: sky light, post-processing (kiln.js) and its rules (plan.js, tested)
   world/              terrain, hand-laid levels (level.js) and world assembly (sky, light, props, landmarks)
   player/             player controller and the camera rig
@@ -146,6 +149,7 @@ src/
   artificer/          puzzle rules (artificer.js, tested) and in-game placement (runtime.js)
   game/               inventory, abilities, effects, save/load (no rendering; tested by tools/test-game.mjs)
   ui/                 HUD, pack, wheel, tuning panel, styles
+assets/kit/           the kit's example art (imported glTF files); a spark's own art goes in assets/
 vendor/               Three.js (with its post-processing passes under jsm/) and lil-gui, included so there is no CDN dependency
 ```
 

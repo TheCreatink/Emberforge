@@ -51,6 +51,10 @@ Rules that came from mistakes:
 - Judge Blacksmith models close up too: place one in the game and screenshot it from first person (the cottage looked right on the contact sheet and the texture bugs only showed on the mirrored half).
 - Say plainly what you did and did not look at. Do not claim a visual check you did not make.
 
+## Imported models (glTF)
+
+Format: `docs/IMPORTED.md`. A model can be an imported `.glb` instead of `parts`: `"import": { "file", "scale", "rotY" }` plus a **required** `credit` (author, licence, source). Only bring in art whose licence allows it (CC0 is simplest) and never invent a credit: if you cannot find the licence, do not use the file. The same look-and-fix loop applies: validate (it reads the file's bounds and prints the size), render the sheet and look at it, then screenshot it in the game and walk into it. The file brings no collision, so declare `colliders`. Keep files small (textures 1024 px or less), and keep one art style per spark. A spark's own files go in `assets/`; `assets/kit/` belongs to the kit.
+
 ## Putting a model in the game
 
 `World.placeModel(id, x, z, rotY, y)` places any armoury model, with its colliders, lights and walkable floors. Sites are level ground reserved before the terrain is built: `World.addSite(id, rand, {r, fall, minD, maxD})` finds one and flattens it, and trees and rocks keep out of it (`nearSite`). `placeHamlet()` and `placeRuin()` are the worked examples. Give a new site its own random stream (as the ruin does) so it never moves existing landmarks.
