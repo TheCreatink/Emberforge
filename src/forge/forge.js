@@ -360,7 +360,16 @@ function merge(geos) {
   return merged;
 }
 
-const solidMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+// Surfaces react to light (the Kiln's sky light, the sun, reflections). Flat shading keeps the faceted look.
+// A material in grimoire/materials.json can set its own `roughness` (0 mirror, 1 chalk) and `metalness`.
+export const SURFACE_DEFAULTS = { roughness: 0.88, metalness: 0 };
+const TYPE_SURFACE = { metal: { roughness: 0.42, metalness: 0.55 }, snow: { roughness: 0.7 }, sand: { roughness: 0.95 }, rockface: { roughness: 0.92 }, foliage: { roughness: 0.8 }, needles: { roughness: 0.8 } };
+export function surfaceOf(def) {
+  const t = { ...SURFACE_DEFAULTS, ...(TYPE_SURFACE[def?.type] ?? {}) };
+  for (const k of ['roughness', 'metalness']) if (typeof def?.[k] === 'number') t[k] = Math.min(1, Math.max(0, def[k]));
+  return t;
+}
+const solidMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, ...SURFACE_DEFAULTS });
 const glowMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
 
 /**
@@ -401,7 +410,7 @@ export class Armoury {
   material(name) {
     if (!this.cache.has(name)) {
       const d = this.materialDefs[name];
-      this.cache.set(name, d ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, map: makeTexture(THREE, d, name) }) : solidMaterial);
+      this.cache.set(name, d ? new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, map: makeTexture(THREE, d, name), ...surfaceOf(d) }) : solidMaterial);
     }
     return this.cache.get(name);
   }
